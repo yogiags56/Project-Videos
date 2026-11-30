@@ -149,3 +149,11 @@ Added `isRetryRequestCurrent` and six JUnit tests. The retry coroutine captures 
 Commits: `a33c3509` (policy), `3b2dbc8e` (tests), `10a8fcd4` (integration).
 
 CI and device validation are still required for real callback ordering, Stop during the delay window, rapid URL changes, and Wi-Fi/mobile transitions.
+
+## Phase 3.9.18 — playback persistence key audit
+
+The progress key previously used `String.hashCode()`, which has a 32-bit collision domain. Added `playbackPositionKey(uri)` using SHA-256 and `legacyPlaybackPositionKey(uri)` for backward compatibility. Resume first checks the canonical key, falls back to the legacy key only when canonical data is absent, then migrates the legacy value. Checkpoints write the canonical key and remove the legacy key. Six unit tests cover stable/different URI keys, 64-hex digest shape, canonical precedence, legacy fallback, and safe missing/negative values.
+
+Commits: `34263b5c` (policy), `19c2875f` (tests), `40e0a4ef` (integration).
+
+Remaining audit items: persistence writes are still SharedPreferences `apply()` checkpoints; force-stop/process-death behavior, checkpoint cadence, URI permission revocation, and resume accuracy need physical-device tests. Other per-media preferences still use hashCode-based keys and are outside this progress-key migration.
