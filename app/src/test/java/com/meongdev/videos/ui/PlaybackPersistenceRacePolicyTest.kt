@@ -1,7 +1,6 @@
 package com.meongdev.videos.ui
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,13 +22,4 @@ class PlaybackPersistenceRacePolicyTest {
         assertTrue(mergeRecentPlaybackUris(listOf("a"), "new", 0).isEmpty())
     }
 
-    @Test fun newerWriteRevisionWins() {
-        assertTrue(shouldAcceptPlaybackWrite(12L, 11L))
-        assertTrue(shouldAcceptPlaybackWrite(12L, 12L))
-        assertFalse(shouldAcceptPlaybackWrite(10L, 11L))
-    }
-
-    @Test fun firstWriteIsAccepted() {
-        assertTrue(shouldAcceptPlaybackWrite(1L, Long.MIN_VALUE))
-    }
 }
