@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
 import android.os.Build
+import android.os.SystemClock
 import android.util.Rational
 import android.content.Context
 import android.media.AudioManager
@@ -140,6 +141,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
 
     LaunchedEffect(player) {
         var openingChecks = 0
+        var lastPositionSaveAt = 0L
         while (true) {
             playing = player.isPlaying
             if (player.isPlaying || player.length > 0L) {
@@ -169,10 +171,12 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 subtitleTracks = runCatching { player.spuTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
             }
             if (!dragging) position = player.time.coerceAtLeast(0L).toFloat()
-            if (player.isPlaying && player.time > 0L) {
+            val now = SystemClock.elapsedRealtime()
+            if (player.isPlaying && player.time > 0L && now - lastPositionSaveAt >= 5_000L) {
                 playbackPrefs.edit().putLong(historyKey, player.time).putString("last_video_uri", uriText).putString("last_video_title", title).apply()
+                lastPositionSaveAt = now
             }
-            delay(5_000)
+            delay(250)
         }
     }
 
