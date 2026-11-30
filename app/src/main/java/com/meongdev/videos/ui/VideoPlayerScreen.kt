@@ -85,8 +85,9 @@ import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
 
-private fun MediaPlayer.safeResumePosition(): Long =
+private fun MediaPlayer.safeResumePosition(): Long = runCatching {
     if (isSeekable) time.coerceAtLeast(0L) else 0L
+}.getOrDefault(0L)
 
 private fun savePlaybackRecord(
     preferences: android.content.SharedPreferences,
@@ -357,11 +358,13 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     }
 
     val abandonPlaybackFocus: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            audioManager.abandonAudioFocusRequest(audioFocusRequest!!)
-        } else {
-            @Suppress("DEPRECATION")
-            audioManager.abandonAudioFocus(focusListener)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioManager.abandonAudioFocusRequest(audioFocusRequest!!)
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.abandonAudioFocus(focusListener)
+            }
         }
         resumeAfterFocusLoss = false
     }
