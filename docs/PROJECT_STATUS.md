@@ -199,3 +199,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - CI workflow [#46345698487](https://github.com/yogiags56/Project-Videos/actions/runs/46345698487) is pending.
 - Audio focus implementation and follow-up correction passed CI workflows [#46345342106](https://github.com/yogiags56/Project-Videos/actions/runs/46345342106) and [#46345359091](https://github.com/yogiags56/Project-Videos/actions/runs/46345359091).
 - Wired/Bluetooth device validation remains outstanding.
+
+
+## Phase 3.6.6 — Playback recovery and continue watching
+
+- Commit `33eefe02` persists last-video URI/title and playback position on player disposal; its CI workflow [#46346086070](https://github.com/yogiags56/Project-Videos/actions/runs/46346086070) passed.
+- Commit `0fc86e5e` adds a Continue Watching card to the Video Library for the last-played item still present in MediaStore.
+- CI workflow [#46346261096](https://github.com/yogiags56/Project-Videos/actions/runs/46346261096) is pending.
+- Existing periodic position saves and restore-on-open logic remain in place. Force-stop/relaunch and process-death recovery require device validation.
