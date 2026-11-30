@@ -97,13 +97,30 @@ private object PlaybackPersistenceLock {
     val monitor = Any()
 }
 
+private object PlaybackPositionWriteRegistry {
+    private val sequencers = java.util.concurrent.ConcurrentHashMap<String, PlaybackPositionWriteSequencer>()
+
+    fun issue(uriText: String): Long =
+        sequencers.getOrPut(uriText) { PlaybackPositionWriteSequencer() }.issue()
+
+    fun shouldCommit(uriText: String, ticket: Long): Boolean =
+        sequencers[uriText]?.shouldCommit(ticket) == true
+
+    fun markCommitted(uriText: String, ticket: Long) {
+        sequencers[uriText]?.markCommitted(ticket)
+    }
+}
+
 private fun savePlaybackPositionOnly(
     preferences: android.content.SharedPreferences,
     uriText: String,
-    positionMs: Long
+    positionMs: Long,
+    writeTicket: Long = PlaybackPositionWriteRegistry.issue(uriText)
 ) {
     synchronized(PlaybackPersistenceLock.monitor) {
+        if (!PlaybackPositionWriteRegistry.shouldCommit(uriText, writeTicket)) return
         savePlaybackPosition(preferences, uriText, positionMs)
+        PlaybackPositionWriteRegistry.markCommitted(uriText, writeTicket)
     }
 }
 
@@ -111,9 +128,11 @@ private fun savePlaybackRecord(
     preferences: android.content.SharedPreferences,
     uriText: String,
     title: String,
-    positionMs: Long
+    positionMs: Long,
+    writeTicket: Long = PlaybackPositionWriteRegistry.issue(uriText)
 ) {
     synchronized(PlaybackPersistenceLock.monitor) {
+        if (!PlaybackPositionWriteRegistry.shouldCommit(uriText, writeTicket)) return
         val canonicalKey = playbackPositionKey(uriText)
         val legacyKey = legacyPlaybackPositionKey(uriText)
         val previous = runCatching {
@@ -132,6 +151,7 @@ private fun savePlaybackRecord(
             .putString("last_video_title", title)
             .putString("recent_video_uris", recent.toString())
             .apply()
+        PlaybackPositionWriteRegistry.markCommitted(uriText, writeTicket)
     }
 }
 
@@ -876,7 +896,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             if (player.isPlaying && now - lastPositionSaveAt >= 2_000L) {
                 // Frequent checkpoints reduce lost progress if Android kills the process.
                 if (shouldWritePlaybackCheckpoint(now, lastPositionSaveAt)) {
-                    savePlaybackPositionOnly(playbackPrefs, uriText, player.safeResumePosition())
+                    val writeTicket = PlaybackPositionWriteRegistry.issue(uriText)
+                    val sampledPosition = player.safeResumePosition()
+                    savePlaybackPositionOnly(playbackPrefs, uriText, sampledPosition, writeTicket)
                     lastPositionSaveAt = now
                 }
             }
