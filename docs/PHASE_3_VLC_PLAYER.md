@@ -119,3 +119,13 @@
 - Buffering and opening indicators are driven by LibVLC events; codec/media failures receive a specific user-facing message.
 - CI workflow [#46344950235](https://github.com/yogiags56/Project-Videos/actions/runs/46344950235) was queued at documentation time.
 - Verify listener API compatibility against the pinned LibVLC 3.7.8 artifact in CI, then test local files, network streams, corrupt media, and PiP on device.
+
+
+## Phase 3.6.4 — Android audio focus management
+
+- Commit `96afda3b` adds Android audio focus requests for video playback using movie/media audio attributes.
+- Permanent focus loss pauses playback; transient focus loss pauses and resumes only when playback was active before interruption; transient ducking reduces LibVLC output volume; focus gain restores volume.
+- Audio focus is requested before initial playback and explicit play/resume actions, and abandoned when the player screen is disposed.
+- Commit `a39119df` fixes the startup denial branch so a denied focus request is not overwritten by the loading state.
+- CI workflows [#46345342106](https://github.com/yogiags56/Project-Videos/actions/runs/46345342106) and [#46345359091](https://github.com/yogiags56/Project-Videos/actions/runs/46345359091) were in progress at documentation time.
+- Device tests still required: incoming call, notification/navigation prompts, competing music app, ducking, wired/Bluetooth headset disconnect, and return to playback.
