@@ -207,3 +207,12 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Commit `0fc86e5e` adds a Continue Watching card to the Video Library for the last-played item still present in MediaStore.
 - CI workflow [#46346261096](https://github.com/yogiags56/Project-Videos/actions/runs/46346261096) is pending.
 - Existing periodic position saves and restore-on-open logic remain in place. Force-stop/relaunch and process-death recovery require device validation.
+
+
+## Phase 3.6.7 — Recent playback history and cleanup
+
+- Commit `382a573b` adds a bounded, ordered recent-video URI history (up to 20 entries) to app-private SharedPreferences while retaining per-video resume positions and last-played metadata.
+- Commit `b0caf307` adds a horizontally browsable "Baru ditonton" row to the Video Library and a "Hapus riwayat" action that clears recent entries and their saved positions.
+- Recent history is resolved against the current MediaStore video index; removed or inaccessible items are omitted from the visible list.
+- CI workflows [#46346781071](https://github.com/yogiags56/Project-Videos/actions/runs/46346781071) and [#46346813451](https://github.com/yogiags56/Project-Videos/actions/runs/46346813451) were running when this entry was written.
+- Force-stop/relaunch, process recreation, deleted-file handling, and storage permission revocation still require on-device validation.
