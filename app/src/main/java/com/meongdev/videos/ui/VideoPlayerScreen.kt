@@ -169,6 +169,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var buffering by remember { mutableStateOf(false) }
     var bufferingPercent by remember { mutableStateOf(0f) }
     var networkAvailable by remember(uriText) { mutableStateOf(true) }
+    var automaticReconnectAttempts by remember(uriText) { mutableStateOf(0) }
+    var automaticReconnectPending by remember(uriText) { mutableStateOf(false) }
     var playerError by remember { mutableStateOf<String?>(null) }
     var duration by remember { mutableStateOf(0f) }
     var position by remember { mutableStateOf(0f) }
@@ -300,6 +302,28 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             }
         }
     }
+    LaunchedEffect(uriText, networkAvailable, playerError) {
+        val isNetworkStream = uri.scheme.equals("http", true) || uri.scheme.equals("https", true)
+        val isNetworkPlaybackError = playerError?.startsWith("Streaming gagal.") == true
+        if (isNetworkStream && networkAvailable && isNetworkPlaybackError &&
+            automaticReconnectAttempts < 2
+        ) {
+            automaticReconnectPending = true
+            delay(1_500)
+            if (networkAvailable && playerError?.startsWith("Streaming gagal.") == true &&
+                automaticReconnectAttempts < 2
+            ) {
+                automaticReconnectAttempts += 1
+                automaticReconnectPending = false
+                retryNetworkStream()
+            } else {
+                automaticReconnectPending = false
+            }
+        } else {
+            automaticReconnectPending = false
+        }
+    }
+
     val abandonPlaybackFocus: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             audioManager.abandonAudioFocusRequest(audioFocusRequest!!)
@@ -438,6 +462,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             opening = false
                             buffering = false
                             bufferingPercent = 100f
+                            automaticReconnectAttempts = 0
+                            automaticReconnectPending = false
                             playerError = null
                         }
                         MediaPlayer.Event.Paused -> {
@@ -795,9 +821,19 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         color = Color.White,
                         style = MaterialTheme.typography.bodyLarge
                     )
+                    if (automaticReconnectPending) {
+                        Text(
+                            "Mencoba sambung ulang…",
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                     if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) {
                         TextButton(
-                            onClick = retryNetworkStream,
+                            onClick = {
+                                automaticReconnectAttempts = 0
+                                retryNetworkStream()
+                            },
                             enabled = !opening
                         ) {
                             Text("Coba streaming lagi", color = Color.White)
