@@ -100,8 +100,9 @@ private object PlaybackPersistenceLock {
 private object PlaybackPositionWriteRegistry {
     private val sequencers = java.util.concurrent.ConcurrentHashMap<String, PlaybackPositionWriteSequencer>()
 
-    fun issue(uriText: String): Long =
+    fun issue(uriText: String): Long = synchronized(PlaybackPersistenceLock.monitor) {
         sequencers.getOrPut(uriText) { PlaybackPositionWriteSequencer() }.issue()
+    }
 
     fun shouldCommit(uriText: String, ticket: Long): Boolean =
         sequencers[uriText]?.shouldCommit(ticket) == true
