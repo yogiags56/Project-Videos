@@ -273,6 +273,9 @@ fun VideoLibraryScreen() {
             }
         }
     }
+    detailsVideo?.let { video ->
+        VideoDetailsDialog(video = video, onDismiss = { detailsVideo = null })
+    }
 }
 
 @Composable
@@ -329,9 +332,6 @@ private fun VideoCard(video: VideoItem, onDetails: () -> Unit, onShare: () -> Un
                 }
             }
         }
-    }
-    detailsVideo?.let { video ->
-        VideoDetailsDialog(video = video, onDismiss = { detailsVideo = null })
     }
 }
 
