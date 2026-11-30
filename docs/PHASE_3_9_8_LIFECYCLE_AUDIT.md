@@ -133,3 +133,11 @@ Added `PlaybackErrorPolicy.kt` to classify failures into local-media-unplayable,
 Commits: `1e08d3fe` (policy), `9c6d7280` (tests), `2cf11b4c` (integration).
 
 CI and device validation remain necessary for real decoder/codec failures, DNS/server timeouts, captive portals, and successful recovery after network restoration.
+
+## Phase 3.9.16 — native resource release ownership
+
+Added `claimNativeResourceRelease(AtomicBoolean)` as a one-shot ownership gate for each exact MediaPlayer/LibVLC pair. `VideoPlayerScreen` remembers the gate with the player pair and claims it before running the ordered cleanup sequence (cancel reconnect seek, checkpoint, abandon focus, stop, reset orientation, detach views, release MediaPlayer, release LibVLC). A repeated cleanup path cannot run the sequence a second time. Three JUnit tests cover initial claim, repeated claim rejection, and an already-claimed gate.
+
+Commits: `5c8eabcc` (policy), `89e84e2e` (tests), `b0394d5d` (integration).
+
+This guards duplicate teardown calls at the application level; it does not by itself prove absence of native leaks or thread-safety inside LibVLC. Device validation remains required for rapid URI changes, navigation, configuration changes, PiP transitions, and repeated open/close cycles.
