@@ -20,7 +20,3 @@ internal fun mergeRecentPlaybackUris(
     }
 }
 
-internal fun shouldAcceptPlaybackWrite(
-    incomingRevision: Long,
-    latestAcceptedRevision: Long
-): Boolean = incomingRevision >= latestAcceptedRevision
