@@ -3,6 +3,7 @@ package com.meongdev.videos.data
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
+import android.os.Build
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,14 +13,17 @@ class VideoLibraryRepository(context: Context) {
 
     suspend fun loadVideos(): List<VideoItem> = withContext(Dispatchers.IO) {
         val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(
-            MediaStore.Video.Media._ID,
-            MediaStore.Video.Media.DISPLAY_NAME,
-            MediaStore.Video.Media.DURATION,
-            MediaStore.Video.Media.SIZE,
-            MediaStore.Video.Media.DATE_ADDED,
-            MediaStore.Video.Media.RELATIVE_PATH
-        )
+        val modernAndroid = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val projection = buildList {
+            add(MediaStore.Video.Media._ID)
+            add(MediaStore.Video.Media.DISPLAY_NAME)
+            add(MediaStore.Video.Media.DURATION)
+            add(MediaStore.Video.Media.SIZE)
+            add(MediaStore.Video.Media.DATE_ADDED)
+            if (modernAndroid) add(MediaStore.Video.Media.RELATIVE_PATH)
+            else add(MediaStore.Video.Media.DATA)
+        }.toTypedArray()
+
         val videos = mutableListOf<VideoItem>()
         resolver.query(
             collection,
@@ -33,9 +37,21 @@ class VideoLibraryRepository(context: Context) {
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
             val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
             val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
-            val pathCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.RELATIVE_PATH)
+            val pathColumnName = if (modernAndroid) {
+                MediaStore.Video.Media.RELATIVE_PATH
+            } else {
+                MediaStore.Video.Media.DATA
+            }
+            val pathCol = cursor.getColumnIndexOrThrow(pathColumnName)
+
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
+                val rawPath = cursor.getString(pathCol)
+                val folderPath = if (modernAndroid) {
+                    rawPath?.trimEnd('/') ?: "Penyimpanan"
+                } else {
+                    rawPath?.substringBeforeLast('/', "Penyimpanan") ?: "Penyimpanan"
+                }
                 videos += VideoItem(
                     id = id,
                     uri = ContentUris.withAppendedId(collection, id),
@@ -43,7 +59,7 @@ class VideoLibraryRepository(context: Context) {
                     durationMs = cursor.getLong(durationCol),
                     sizeBytes = cursor.getLong(sizeCol),
                     dateAddedSeconds = cursor.getLong(dateCol),
-                    folderPath = cursor.getString(pathCol)?.trimEnd('/') ?: "Penyimpanan"
+                    folderPath = folderPath
                 )
             }
         }
