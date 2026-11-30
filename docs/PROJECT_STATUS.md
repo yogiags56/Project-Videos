@@ -142,3 +142,17 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Restores position only when it is meaningfully away from the start/end of the media.
 - Workflow [#46342897055](https://github.com/yogiags56/Project-Videos/actions/runs/46342897055) was queued at the time of writing; validation pending.
 - Device testing is required, including force-stop/reopen and permission/access changes.
+
+
+## Phase 3.4 — Playback History & Resume CI passed
+- Workflow [#46342897055](https://github.com/yogiags56/Project-Videos/actions/runs/46342897055), feature commit `5ced7db6` — success.
+- Workflow [#46342916553](https://github.com/yogiags56/Project-Videos/actions/runs/46342916553), docs commit `101f2f23` — success.
+- Workflow [#46342930412](https://github.com/yogiags56/Project-Videos/actions/runs/46342930412), status commit `702fe853` — success.
+- Runtime resume testing, especially after force-stop/process recreation, remains outstanding.
+
+## Phase 3.5 — Subtitle customization
+- Commit `f79feee2` adds subtitle text scaling and subtitle synchronization controls to the player.
+- Scale range: 50%–200%.
+- Delay range: -10,000 ms to +10,000 ms, in 250 ms increments, plus reset.
+- Workflow [#46343200609](https://github.com/yogiags56/Project-Videos/actions/runs/46343200609) was still running at the time of this update.
+- Documentation commit `537a2a7b`.
