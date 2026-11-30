@@ -166,3 +166,12 @@
 - Recent history remains backed by app-private SharedPreferences, so entries survive ordinary process recreation; only URIs still present in the current MediaStore index are shown.
 - CI workflows [#46347418145](https://github.com/yogiags56/Project-Videos/actions/runs/46347418145) and [#46347422939](https://github.com/yogiags56/Project-Videos/actions/runs/46347422939) were pending when this note was added.
 - Android force-stop/process-kill, permission revocation, and missing-file behavior still require device validation. A process killed without a final lifecycle callback relies on the periodic five-second save.
+
+
+## Phase 3.6.9 — Invalid media URI validation
+
+- Commit `55a0f6a3` validates the media source before attaching it to LibVLC.
+- Content URIs are probed through ContentResolver and report a permission-specific message for SecurityException; file URIs are checked for existence and readability; HTTP(S) sources remain eligible for network playback; unsupported or empty schemes receive a clear error.
+- The player does not attempt VLC initialization when a local source is already inaccessible, reducing avoidable native-player errors.
+- CI workflow [#46347670182](https://github.com/yogiags56/Project-Videos/actions/runs/46347670182) was running when this note was added.
+- Process recovery remains backed by the existing five-second playback-position persistence. Force-stop, process recreation, deleted/moved files, revoked URI permission, and network-source failure still require device validation.
