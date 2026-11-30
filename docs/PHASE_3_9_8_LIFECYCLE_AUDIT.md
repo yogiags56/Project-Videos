@@ -1,6 +1,6 @@
 # Phase 3.9.8 — Playback lifecycle and resource audit
 
-Status: audit plan committed; implementation review and device execution are still pending.
+Status: source-level lifecycle corrections committed; CI and device execution are pending.
 
 ## Goal
 
@@ -66,3 +66,20 @@ Phase 3.9.8 is complete only when:
 ## Current limitation
 
 The latest repository status documents defensive position reads and guarded audio-focus abandonment, but the full player source was not available to this audit pass. No implementation change or device test result is claimed here.
+
+## Source review — 2026-11-30
+
+Reviewed `app/src/main/java/com/meongdev/videos/ui/VideoPlayerScreen.kt` at commit `2055beb5`.
+
+Implemented source-level corrections:
+
+- Bind `LibVLC` and `MediaPlayer` creation to `uriText` as well as the application context. When the same composable is reused for a different media URI, Compose now disposes the previous native player pair and creates a new pair instead of retaining a player that the prior URI's cleanup has released.
+- Isolate persisted checkpoint capture, orientation reset, event-listener removal, stop, view detachment, player release, and LibVLC release with `runCatching` so an exception in one teardown operation does not skip subsequent cleanup operations.
+- Keep teardown order explicit: checkpoint, abandon audio focus, stop playback, restore orientation, detach video views, release MediaPlayer, release LibVLC.
+- Existing receiver, network callback, lifecycle observer, and event-listener registrations each have corresponding disposal paths; native behavior still needs device validation.
+
+Commits: `de833265` (URI-bound native ownership), `2055beb5` (failure-isolated teardown).
+
+## Validation status
+
+The source changes are committed. CI status has not yet been confirmed for these commits. No emulator or physical-device lifecycle scenario has been executed in this pass. In particular, repeated open/close, configuration changes, PiP transitions, and native memory/resource behavior remain unverified.
