@@ -186,3 +186,6 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - CI and device validation for repeated navigation, rapid URI switching, configuration changes, PiP exit, and native allocation/release behavior remain pending.
 - Phase 3.9.17: added retry-generation validation and six unit tests. Delayed reconnect requests are now rejected when the URI/state generation changes, media is local, validated network disappears, the error is cleared, playback resumes, or the native player has been released. Stop and teardown invalidate pending retries. Commits: `a33c3509`, `3b2dbc8e`, `10a8fcd4`.
 - CI and physical-device validation for repeated failures, rapid URI switching, Stop during retry delay, and network handover remain pending.
+
+- Phase 3.9.18: playback progress now uses a SHA-256 URI key instead of `String.hashCode()`. Existing `position_<hashCode>` values are read and migrated to the canonical key on resume; normal checkpoints write the canonical key and remove the legacy key. Added six JUnit tests for stable keys, distinct URIs, key shape, canonical precedence, migration fallback, and negative/missing values. Commits: `34263b5c`, `19c2875f`, `40e0a4ef`.
+- CI and device validation for process death, force-stop/relaunch, URI permission expiry, and resume accuracy remain pending.
