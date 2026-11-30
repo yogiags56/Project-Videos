@@ -261,3 +261,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Preferences are stored in app-private SharedPreferences using a per-video key. The existing subtitle delay preference remains independent.
 - CI workflow [#46349017161](https://github.com/yogiags56/Project-Videos/actions/runs/46349017161) was running when this note was added.
 - Verify option support and visual output with embedded and external subtitle files on supported Android devices. Subtitle position customization is not implemented in this increment.
+
+
+## Phase 3.7.3 — Persist embedded subtitle selection
+
+- Commit `47d5dbdc` remembers the selected embedded subtitle track per video URI, including an explicit disabled-subtitle choice.
+- When VLC exposes subtitle tracks, the player attempts to restore the saved selection by track name. If a matching track is unavailable, the player leaves VLC's default selection unchanged.
+- Earlier subtitle appearance work is committed at `2b924512`, with RGB preset correction at `f92ad868`; associated CI workflows passed: [#46349017161](https://github.com/yogiags56/Project-Videos/actions/runs/46349017161), [#46349045454](https://github.com/yogiags56/Project-Videos/actions/runs/46349045454).
+- Validate track naming consistency, external subtitle behavior, and settings persistence on device; CI does not validate VLC rendering.
