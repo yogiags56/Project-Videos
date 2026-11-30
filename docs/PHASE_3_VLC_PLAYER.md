@@ -83,3 +83,12 @@
 - Subtitle synchronization remains implemented with `setSpuDelay` (microseconds).
 - Subtitle text size is deferred until a verified LibVLC API or supported subtitle-rendering approach is selected.
 - Rebuild after correction is required before Phase 3.5 can be considered build-green.
+
+
+## Phase 3.6 — Initial player reliability work
+- Added a visible opening indicator while the player is waiting for media readiness.
+- Added a bounded opening timeout with a user-facing fallback message if media does not become ready.
+- Wrapped initial VLC view/media setup in guarded error handling and ensure the temporary Media object is released.
+- Source commit: `621750ea`.
+- CI workflow [#46343961462](https://github.com/yogiags56/Project-Videos/actions/runs/46343961462) was running when this note was written.
+- This is an initial UI-level fallback, not a complete LibVLC error-event integration. Codec-specific errors and device playback still need testing.
