@@ -77,7 +77,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
@@ -230,6 +232,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiScope = rememberCoroutineScope()
+    // Keep the delayed seek job scoped to this media identity and cancel it before retry/teardown.
+    var reconnectSeekJob by remember(uriText) { mutableStateOf<Job?>(null) }
     var resumeAfterBackground by remember(uriText) { mutableStateOf(false) }
     var resumeAfterFocusLoss by remember(uriText) { mutableStateOf(false) }
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -283,6 +287,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         if (!networkAvailable) {
             playerError = "Belum ada koneksi internet yang tervalidasi. Periksa jaringan lalu coba lagi."
         } else {
+            reconnectSeekJob?.cancel()
+            reconnectSeekJob = null
             val resumePosition = player.safeResumePosition()
                 .takeIf { player.isSeekable && duration > 0f && it < duration.toLong() - 10_000L } ?: 0L
             opening = true
@@ -314,9 +320,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 } else {
                     player.play()
                     if (resumePosition > 0L) {
-                        uiScope.launch {
+                        reconnectSeekJob = uiScope.launch {
                             repeat(20) {
                                 delay(250)
+                                if (!isActive) return@launch
+                                // The job is cancelled on a new retry and before native player teardown.
                                 if (player.isSeekable && player.length > 0L) {
                                     player.time = resumePosition.coerceAtMost(player.length - 1L)
                                     return@launch
@@ -576,6 +584,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         onDispose {
             // Keep teardown ordering deterministic and continue after individual failures.
             runCleanupActions(
+                { reconnectSeekJob?.cancel(); reconnectSeekJob = null },
                 { savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition()) },
                 { abandonPlaybackFocus() },
                 { player.stop() },
