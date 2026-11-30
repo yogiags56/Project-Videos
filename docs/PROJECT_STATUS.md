@@ -189,3 +189,6 @@ The project owner confirmed the first debug APK installs and runs normally on th
 
 - Phase 3.9.18: playback progress now uses a SHA-256 URI key instead of `String.hashCode()`. Existing `position_<hashCode>` values are read and migrated to the canonical key on resume; normal checkpoints write the canonical key and remove the legacy key. Added six JUnit tests for stable keys, distinct URIs, key shape, canonical precedence, migration fallback, and negative/missing values. Commits: `34263b5c`, `19c2875f`, `40e0a4ef`.
 - CI and device validation for process death, force-stop/relaunch, URI permission expiry, and resume accuracy remain pending.
+
+- Phase 3.9.19: external subtitle grants now use a SHA-256-derived media key, with legacy hashCode lookup and migration on successful restore. Replacing a subtitle releases the previous persisted grant only after the new subtitle was accepted and its read permission persisted; failed/non-persistable replacements retain the previous saved reference. Added five JUnit tests for replacement ownership. Commits: `d22ec0d9`, `a020aa02`, `03a555ac`, `4ee98a62`.
+- CI and device validation for Storage Access Framework providers, process recreation, subtitle replacement, revoked grants, and LibVLC subtitle track behavior remain pending.
