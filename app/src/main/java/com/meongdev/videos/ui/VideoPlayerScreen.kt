@@ -296,6 +296,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             bufferingPercent = 0f
             playerError = null
             runCatching {
+                playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.STOPPED)
                 player.stop()
                 // Rebuilding LibVLC media drops per-media subtitle state.
                 // Re-arm restoration so the existing polling effect reapplies it.
@@ -314,7 +315,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 } finally {
                     retryMedia.release()
                 }
+                playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
                 if (!requestPlaybackFocus()) {
+                    playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
                     opening = false
                     playerError = "Audio sedang digunakan aplikasi lain. Coba lagi."
                 } else {
@@ -861,6 +864,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                 opening = true
                                 playerError = null
                             } else {
+                                playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
                                 opening = false
                                 playerError = "Audio sedang digunakan aplikasi lain. Coba putar kembali."
                             }
