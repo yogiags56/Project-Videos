@@ -357,3 +357,10 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Successful playback resets the automatic retry counter. The manual retry action resets the counter so the user can explicitly try again after the automatic attempts are exhausted.
 - This is bounded recovery, not a guarantee of server reachability. URL expiry, authentication, non-seekable/live streams, and transient server errors still need device testing.
 - Manual retry build passed: [workflow #46353165913](https://github.com/yogiags56/Project-Videos/actions/runs/46353165913). Automatic reconnect commit CI is pending.
+
+
+## Phase 3.8.5 follow-up — Stable playback retry budget
+
+- Follow-up commit `e56dc788` hardens the bounded reconnect counter: a LibVLC Playing event no longer resets the retry budget immediately.
+- The counter now resets only after playback remains active for 15 seconds, preventing rapid error/Playing flapping from repeatedly restoring the two-attempt budget and creating an effectively unbounded loop.
+- The automatic reconnect implementation passed CI at [workflow #46354506301](https://github.com/yogiags56/Project-Videos/actions/runs/46354506301). The follow-up fix requires its own CI confirmation.
