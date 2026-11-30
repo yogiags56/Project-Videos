@@ -88,7 +88,7 @@ private enum class VideoSort(val title: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VideoLibraryScreen() {
+fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
     val context = LocalContext.current
     val repository = remember { VideoLibraryRepository(context) }
     val favoritesPrefs = remember { context.getSharedPreferences("video_manager", android.content.Context.MODE_PRIVATE) }
@@ -316,6 +316,7 @@ fun VideoLibraryScreen() {
                                 favoriteUris = if (key in favoriteUris) favoriteUris - key else favoriteUris + key
                                 favoritesPrefs.edit().putStringSet("favorite_video_uris", favoriteUris).apply()
                             },
+                            onPlay = { onPlayVideo(video) },
                             onDetails = { detailsVideo = video },
                             onShare = { shareVideo(context, video) },
                             onRename = { renameValue = video.name; renameVideo = video },
@@ -377,6 +378,7 @@ private fun VideoCard(
     video: VideoItem,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
+    onPlay: () -> Unit,
     onDetails: () -> Unit,
     onShare: () -> Unit,
     onRename: () -> Unit,
@@ -391,6 +393,7 @@ private fun VideoCard(
         }
     }
     Card(
+        onClick = onPlay,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
