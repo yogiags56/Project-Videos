@@ -168,11 +168,12 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
             .sortedBy { it.first.lowercase() }
     }
     val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", android.content.Context.MODE_PRIVATE) }
-    val lastPlayedUri = playbackPrefs.getString("last_video_uri", null)
+    var historyRevision by remember { mutableIntStateOf(0) }
+    val lastPlayedUri = remember(historyRevision) { playbackPrefs.getString("last_video_uri", null) }
     val lastPlayedVideo = remember(videos, lastPlayedUri) {
         videos.firstOrNull { it.uri.toString() == lastPlayedUri }
     }
-    val recentUris = remember(videos, lastPlayedUri) {
+    val recentUris = remember(videos, lastPlayedUri, historyRevision) {
         runCatching {
             val json = org.json.JSONArray(playbackPrefs.getString("recent_video_uris", "[]"))
             (0 until json.length()).map { json.optString(it) }.filter { it.isNotBlank() }
@@ -264,9 +265,13 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 ) {
                     Text("Baru ditonton", style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = {
-                        playbackPrefs.edit().remove("recent_video_uris").remove("last_video_uri").remove("last_video_title").apply()
-                        recentUris.forEach { playbackPrefs.edit().remove("position_${it.hashCode()}").apply() }
-                        reload()
+                        playbackPrefs.edit().apply {
+                            remove("recent_video_uris")
+                            remove("last_video_uri")
+                            remove("last_video_title")
+                            recentUris.forEach { remove("position_${it.hashCode()}") }
+                        }
+                        historyRevision++
                     }) { Text("Hapus riwayat") }
                 }
                 LazyRow(
