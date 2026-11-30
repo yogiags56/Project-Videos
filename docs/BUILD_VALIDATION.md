@@ -2,15 +2,17 @@
 
 ## Toolchain selected
 - JDK: 17
-- Android Gradle Plugin: 8.13.0
+- Android Gradle Plugin: 8.11.1
 - Gradle: 8.13
 - Kotlin: 2.2.21
 - Compose BOM: 2026.09.00
 - compileSdk / targetSdk: 36
 - LibVLC Android: 3.7.8
 
-## Why Compose BOM 2026.09.00
-The newer 2026.11.01 BOM maps to Compose UI 1.13.x and Material3 1.5.0. The Android documentation notes that Compose 1.12.0 requires compileSdk 37 and AGP 9. This project remains on the API 36 / AGP 8.13 toolchain for the initial foundation, so the BOM is pinned to 2026.09.00 pending a deliberate toolchain upgrade.
+## Compatibility rationale
+AGP 8.13 requires Gradle 8.13, but Kotlin Gradle Plugin 2.2.21's documented fully-supported AGP range ends at AGP 8.11.1. To avoid a known plugin-version mismatch, this project pins AGP 8.11.1 and uses Gradle 8.13. The official AGP compatibility table lists Gradle 8.13 as the minimum for AGP 8.11.
+
+The Compose BOM is pinned to 2026.09.00 while the project targets API 36. The later 2026.11 line is deferred until a deliberate SDK/AGP upgrade is validated.
 
 ## Automated validation
 GitHub Actions workflow: `.github/workflows/android-build.yml`
