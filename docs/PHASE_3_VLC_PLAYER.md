@@ -289,3 +289,12 @@
 - Retry is user-triggered; no background retry loop is started. Position restoration is best-effort and depends on the stream exposing a seekable duration.
 - Live streams without a meaningful duration restart from their available live position. Server reachability, authentication, expiring URLs, and device-level playback behavior still require real-device tests.
 - CI for this commit is pending.
+
+
+## Phase 3.8.5 — Bounded automatic reconnect
+
+- Commit `320e1a9c` adds a bounded automatic retry path for HTTP(S) playback errors.
+- When LibVLC reports a network-stream playback error and Android reports validated internet, the player waits briefly and attempts recovery up to two times.
+- Successful playback resets the automatic retry counter. The manual retry action resets the counter so the user can explicitly try again after the automatic attempts are exhausted.
+- This is bounded recovery, not a guarantee of server reachability. URL expiry, authentication, non-seekable/live streams, and transient server errors still need device testing.
+- Manual retry build passed: [workflow #46353165913](https://github.com/yogiags56/Project-Videos/actions/runs/46353165913). Automatic reconnect commit CI is pending.
