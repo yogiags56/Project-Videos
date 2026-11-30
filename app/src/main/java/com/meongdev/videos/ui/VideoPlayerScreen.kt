@@ -585,13 +585,18 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             if (length > 0L) {
                 duration = length.toFloat()
                 if (!resumeRestored) {
-                    val savedPosition = playbackPrefs.getLong(historyKey, 0L)
-                    if (savedPosition > 10_000L && savedPosition < length - 10_000L) {
-                        player.time = savedPosition
-                        position = savedPosition.toFloat()
-                    } else if (savedPosition >= length - 10_000L) {
-                        // A nearly completed item should replay from the beginning.
-                        playbackPrefs.edit().putLong(historyKey, 0L).apply()
+                    if (player.isSeekable) {
+                        val savedPosition = playbackPrefs.getLong(historyKey, 0L)
+                        if (savedPosition > 10_000L && savedPosition < length - 10_000L) {
+                            player.time = savedPosition
+                            position = savedPosition.toFloat()
+                        } else if (savedPosition >= length - 10_000L) {
+                            // A nearly completed item should replay from the beginning.
+                            playbackPrefs.edit().putLong(historyKey, 0L).apply()
+                            position = 0f
+                        }
+                    } else {
+                        // Live/non-seekable media must never inherit a stale VOD timestamp.
                         position = 0f
                     }
                     resumeRestored = true
