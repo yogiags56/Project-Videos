@@ -103,3 +103,11 @@ The delayed resume-position seek started after a successful streaming retry is n
 Source commit: `a6f29680`.
 
 Validation: CI workflow triggered by this commit; await unit-test and APK-build result. This is coroutine ownership hardening; physical-device network-loss/retry/close behavior still requires device testing.
+
+## Phase 3.9.12 — audio focus regression policy
+
+Added pure decisions for permanent focus loss, transient focus loss, ducking, focus gain, and noisy-output disconnect. The Android `OnAudioFocusChangeListener` now applies the tested decision object; headset disconnect uses a separate decision that pauses active playback and never creates an automatic resume request. Eight JUnit tests cover these transitions.
+
+Commits: `6ad9ffc2` (policy), `dec43ce6` (tests), `954944fd` (player integration).
+
+CI and physical device checks for wired/Bluetooth disconnect and competing audio applications remain pending.
