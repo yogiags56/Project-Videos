@@ -7,6 +7,7 @@ import android.widget.Toast
 import java.text.DateFormat
 import java.util.Date
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.CancellationSignal
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -350,14 +351,8 @@ private fun VideoCard(video: VideoItem, onDetails: () -> Unit, onShare: () -> Un
     var thumbnail by remember(video.uri) { mutableStateOf<Bitmap?>(null) }
     var actionsExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(video.uri) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            thumbnail = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.loadThumbnail(
-                        video.uri, android.util.Size(480, 270), CancellationSignal()
-                    )
-                }.getOrNull()
-            }
+        thumbnail = withContext(Dispatchers.IO) {
+            loadBestVideoThumbnail(context, video)
         }
     }
     Card(
@@ -439,6 +434,81 @@ private fun DetailLine(label: String, value: String) {
     }
 }
 
+private fun loadBestVideoThumbnail(context: android.content.Context, video: VideoItem): Bitmap? {
+    val mediaStoreThumbnail = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        runCatching {
+            context.contentResolver.loadThumbnail(video.uri, android.util.Size(480, 270), CancellationSignal())
+        }.getOrNull()
+    } else null
+
+    if (mediaStoreThumbnail != null && !isMostlyBlack(mediaStoreThumbnail)) {
+        return mediaStoreThumbnail
+    }
+
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context, video.uri)
+        val durationUs = (video.durationMs.coerceAtLeast(0L) * 1000L)
+        val candidateTimes = linkedSetOf<Long>().apply {
+            add(1_000_000L)
+            if (durationUs > 0L) {
+                add((durationUs / 10L).coerceAtLeast(500_000L))
+                add((durationUs / 3L).coerceAtLeast(1_000_000L))
+                add((durationUs / 2L).coerceAtLeast(1_000_000L))
+            }
+        }.filter { durationUs <= 0L || it < durationUs }
+
+        var bestFrame: Bitmap? = null
+        var bestBrightness = -1.0
+        for (timeUs in candidateTimes) {
+            val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 480, 270)
+            } else {
+                retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } ?: continue
+            val brightness = averageSampledBrightness(frame)
+            if (brightness > bestBrightness) {
+                if (bestFrame !== frame) bestFrame?.recycle()
+                bestFrame = frame
+                bestBrightness = brightness
+            } else if (bestFrame !== frame) {
+                frame.recycle()
+            }
+            if (bestBrightness >= 24.0) break
+        }
+
+        when {
+            bestFrame != null && bestBrightness >= 12.0 -> bestFrame
+            mediaStoreThumbnail != null -> { bestFrame?.recycle(); mediaStoreThumbnail }
+            else -> { bestFrame?.recycle(); null }
+        }
+    } catch (_: Exception) {
+        mediaStoreThumbnail
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
+
+private fun isMostlyBlack(bitmap: Bitmap): Boolean = averageSampledBrightness(bitmap) < 8.0
+
+private fun averageSampledBrightness(bitmap: Bitmap): Double {
+    if (bitmap.width <= 0 || bitmap.height <= 0) return 0.0
+    val stepX = (bitmap.width / 8).coerceAtLeast(1)
+    val stepY = (bitmap.height / 6).coerceAtLeast(1)
+    var total = 0.0
+    var count = 0
+    for (y in 0 until bitmap.height step stepY) {
+        for (x in 0 until bitmap.width step stepX) {
+            val pixel = bitmap.getPixel(x, y)
+            val luminance = 0.2126 * android.graphics.Color.red(pixel) +
+                0.7152 * android.graphics.Color.green(pixel) +
+                0.0722 * android.graphics.Color.blue(pixel)
+            total += luminance
+            count++
+        }
+    }
+    return if (count == 0) 0.0 else total / count
+}
 private fun shareVideo(context: android.content.Context, video: VideoItem) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = video.mimeType
