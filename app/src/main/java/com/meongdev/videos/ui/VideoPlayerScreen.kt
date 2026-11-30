@@ -164,6 +164,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var playing by remember { mutableStateOf(false) }
     var opening by remember { mutableStateOf(true) }
     var buffering by remember { mutableStateOf(false) }
+    var bufferingPercent by remember { mutableStateOf(0f) }
     var playerError by remember { mutableStateOf<String?>(null) }
     var duration by remember { mutableStateOf(0f) }
     var position by remember { mutableStateOf(0f) }
@@ -346,28 +347,34 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         MediaPlayer.Event.Opening -> {
                             opening = true
                             buffering = false
+                            bufferingPercent = 0f
                             playerError = null
                         }
                         MediaPlayer.Event.Buffering -> {
                             buffering = true
+                            bufferingPercent = event.buffering.coerceIn(0f, 100f)
                         }
                         MediaPlayer.Event.Playing -> {
                             opening = false
                             buffering = false
+                            bufferingPercent = 100f
                             playerError = null
                         }
                         MediaPlayer.Event.Paused -> {
                             buffering = false
+                            bufferingPercent = 0f
                         }
                         MediaPlayer.Event.EndReached -> {
                             opening = false
                             buffering = false
+                            bufferingPercent = 0f
                             position = 0f
                             savePlaybackRecord(playbackPrefs, uriText, title, 0L)
                         }
                         MediaPlayer.Event.EncounteredError -> {
                             opening = false
                             buffering = false
+                            bufferingPercent = 0f
                             playerError = if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) {
                                 "Streaming gagal. Periksa koneksi internet, URL, atau ketersediaan server."
                             } else {
@@ -667,7 +674,22 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 onRelease = { runCatching { player.detachViews() } }
             )
             if ((opening || buffering) && playerError == null) {
-                CircularProgressIndicator(color = Color.White)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.align(Alignment.Center)
+                        .background(Color(0xCC101010), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 24.dp, vertical = 18.dp)
+                ) {
+                    CircularProgressIndicator(color = Color.White)
+                    Text(
+                        if (buffering) "Memuat buffer ${bufferingPercent.toInt()}%"
+                        else if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) "Menghubungkan ke streaming…"
+                        else "Membuka video…",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
             if (playerError != null) {
                 Text(
