@@ -9,7 +9,10 @@ data class VideoItem(
     val durationMs: Long,
     val sizeBytes: Long,
     val dateAddedSeconds: Long,
-    val folderPath: String
+    val folderPath: String,
+    val mimeType: String,
+    val width: Int,
+    val height: Int
 ) {
     val durationLabel: String
         get() {
@@ -26,4 +29,7 @@ data class VideoItem(
             val mb = sizeBytes / (1024.0 * 1024.0)
             return if (mb >= 1024) "%.1f GB".format(mb / 1024.0) else "%.0f MB".format(mb)
         }
+
+    val resolutionLabel: String
+        get() = if (width > 0 && height > 0) "${width} × ${height}" else "Tidak diketahui"
 }
