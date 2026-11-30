@@ -210,3 +210,12 @@
 - When VLC exposes subtitle tracks, the player attempts to restore the saved selection by track name. If a matching track is unavailable, the player leaves VLC's default selection unchanged.
 - Earlier subtitle appearance work is committed at `2b924512`, with RGB preset correction at `f92ad868`; associated CI workflows passed: [#46349017161](https://github.com/yogiags56/Project-Videos/actions/runs/46349017161), [#46349045454](https://github.com/yogiags56/Project-Videos/actions/runs/46349045454).
 - Validate track naming consistency, external subtitle behavior, and settings persistence on device; CI does not validate VLC rendering.
+
+
+## Phase 3.7.4 — External subtitle URI persistence
+
+- Commit `db38d101` adds per-video external subtitle URI persistence and attempts to reattach the selected subtitle when the same video is reopened.
+- Commit `80539b46` hardens the permission flow: an external subtitle URI is persisted only when the document provider grants persistable read access and LibVLC accepts the subtitle. Temporary-only access is reported without saving a broken recovery reference.
+- The subtitle menu reports whether the external subtitle loaded and whether it can be remembered across sessions.
+- Embedded subtitle selection and subtitle appearance preferences remain stored separately per video.
+- Device validation is still required for SRT/ASS/SSA/VTT providers, process recreation, revoked permissions, and LibVLC subtitle loading behavior. CI verifies compilation, not actual subtitle rendering.
