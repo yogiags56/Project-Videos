@@ -23,7 +23,8 @@ Last updated: 2026-11-30
 
 ## Phase 1.1 work
 - Added GitHub Actions Android build workflow.
-- Pinned Compose BOM to 2026.09.00 to stay on the API 36 / AGP 8.13 toolchain.
+- Selected AGP 8.11.1 with Gradle 8.13 to stay within the documented Kotlin 2.2.21 compatibility range.
+- Pinned Compose BOM to 2026.09.00 for the API 36 foundation.
 - Fixed pre-Android 12 dark-theme fallback.
 - Added an expressive rounded shape scale to the app theme.
 - CI will generate a Gradle wrapper on the runner, compile the debug APK, and upload it as an artifact.
