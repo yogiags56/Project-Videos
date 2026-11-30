@@ -83,7 +83,6 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var audioMenu by remember { mutableStateOf(false) }
     var subtitleMenu by remember { mutableStateOf(false) }
     var subtitleSettingsOpen by remember { mutableStateOf(false) }
-    var subtitleScale by remember { mutableStateOf(1.0f) }
     var subtitleDelayMs by remember { mutableStateOf(0L) }
     var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var subtitleTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
@@ -169,15 +168,6 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             title = { Text("Pengaturan subtitle") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Ukuran teks: ${(subtitleScale * 100).toInt()}%")
-                    Slider(
-                        value = subtitleScale,
-                        onValueChange = {
-                            subtitleScale = it
-                            runCatching { player.setSpuTextScale(it) }
-                        },
-                        valueRange = 0.5f..2.0f
-                    )
                     Text("Sinkronisasi: ${if (subtitleDelayMs > 0) "+" else ""}${subtitleDelayMs} ms")
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
