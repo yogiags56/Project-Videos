@@ -198,3 +198,6 @@ The project owner confirmed the first debug APK installs and runs normally on th
 
 - Phase 3.9.21: periodic 2-second playback checkpoints now write only the SHA-256 resume-position key instead of rebuilding recent-history JSON and rewriting last-video metadata on every tick. Added a pure checkpoint cadence policy with four unit tests. Pause/stop/end/disposal paths continue using the full history record writer. Commits: `e9a2d650`, `447305fe`, `ca66765b`.
 - CI and device validation for background transitions, process termination, checkpoint durability, and race ordering remain pending.
+
+- Phase 3.9.22: audio and embedded subtitle restoration now share a tested track matcher. It normalizes case/whitespace and matches by track name first (to tolerate LibVLC track-ID changes), then supports legacy numeric IDs; preferred-language aliases are matched without selecting arbitrary tracks. Added seven unit tests. Commits: `985223c1`, `047e46aa`, `88c870ff`.
+- CI and physical-device validation for real LibVLC track list timing, audio switching, subtitle switching, reconnect, and media recreation remain pending.
