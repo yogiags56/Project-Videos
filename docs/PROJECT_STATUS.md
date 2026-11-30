@@ -127,3 +127,18 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Commit `28533d0a`: manifest PiP capability and configuration changes.
 - Documentation commit `57ad6c60`.
 - CI/device validation pending. PiP entry and lifecycle behavior have not yet been tested on device.
+
+
+## Phase 3.3 — Advanced playback CI passed
+- Workflow [#46342587166](https://github.com/yogiags56/Project-Videos/actions/runs/46342587166), commit `498a0bf8` — success.
+- Workflow [#46342597524](https://github.com/yogiags56/Project-Videos/actions/runs/46342597524), commit `28533d0a` — success.
+- Workflow [#46342613016](https://github.com/yogiags56/Project-Videos/actions/runs/46342613016), docs commit `57ad6c60` — success.
+- Workflow [#46342623223](https://github.com/yogiags56/Project-Videos/actions/runs/46342623223), status commit `24518dd3` — success.
+- Fullscreen, aspect ratio, orientation, and PiP code compiled and packaged in CI. Device/runtime validation remains outstanding.
+
+## Phase 3.4 — Playback history and resume
+- Commit `5ced7db6` adds app-private SharedPreferences persistence for playback position and last played video metadata.
+- Saves playback progress periodically and when leaving the player.
+- Restores position only when it is meaningfully away from the start/end of the media.
+- Workflow [#46342897055](https://github.com/yogiags56/Project-Videos/actions/runs/46342897055) was queued at the time of writing; validation pending.
+- Device testing is required, including force-stop/reopen and permission/access changes.
