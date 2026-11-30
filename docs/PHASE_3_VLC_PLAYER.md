@@ -29,3 +29,13 @@
 - Added explicit subtitle disable action via `setSpuTrack(-1)`.
 - Kept external subtitle file picker in the same subtitle menu.
 - CI validation pending; track enumeration and switching require playback-device tests on files containing multiple tracks.
+
+
+## Phase 3.2 — Gesture controls (initial implementation)
+- Added double-tap seeking: left half rewinds 10 seconds; right half advances 10 seconds.
+- Added horizontal drag seeking with an on-screen position indicator.
+- Added vertical drag brightness adjustment on the left half of the video surface.
+- Added vertical drag system media-volume adjustment on the right half.
+- Brightness adjustment is scoped to the current Activity window; system volume is changed through Android AudioManager.
+- Source commit: `c1036a25`.
+- CI and physical-device validation pending. Gesture arbitration, sensitivity, and overlay behavior must be tested on device before this milestone is considered complete.
