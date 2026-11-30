@@ -110,3 +110,12 @@
 - When Android PiP is active, the observer avoids pausing playback.
 - CI workflow [#46344621807](https://github.com/yogiags56/Project-Videos/actions/runs/46344621807) was queued at documentation time.
 - Physical-device tests are required for Home/Recents, screen lock, PiP entry/exit, and process recreation.
+
+
+## Phase 3.6.3 — Native LibVLC playback events
+
+- Commit `9cc772ac` subscribes to `MediaPlayer.EventListener`.
+- UI state now reacts to native Opening, Buffering, Playing, Paused, EndReached, and EncounteredError events.
+- Buffering and opening indicators are driven by LibVLC events; codec/media failures receive a specific user-facing message.
+- CI workflow [#46344950235](https://github.com/yogiags56/Project-Videos/actions/runs/46344950235) was queued at documentation time.
+- Verify listener API compatibility against the pinned LibVLC 3.7.8 artifact in CI, then test local files, network streams, corrupt media, and PiP on device.
