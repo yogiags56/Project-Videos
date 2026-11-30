@@ -217,3 +217,11 @@ Added `PlaybackPositionWriteSequencer`, issuing monotonically increasing tickets
 Commits: `b366c49f` (sequencer), `81cb38ca` (tests), `6ad5576d` (writer integration), `baa0c4ea` (sample-before-ticket ordering), `7e57f8c9` (atomic issue/commit synchronization).
 
 Limitations: tickets coordinate writes within this application process only; they are not persisted across process death and do not coordinate another process. `SharedPreferences.apply()` remains asynchronous. A position that is newer in wall-clock playback time but is only sampled after a later callback has already issued a ticket cannot be recognized as older by this sequence alone; UI/player generation checks and device stress testing remain important. CI and physical-device validation are pending.
+
+## Phase 3.9.26 — playback write-registry lifetime audit
+
+A follow-up source review of `VideoPlayerScreen.kt` found that `PlaybackPositionWriteRegistry` stores one `PlaybackPositionWriteSequencer` in a process-wide `ConcurrentHashMap` for every distinct media URI. No removal or bounded-retention path is present. In a long-lived process that plays many distinct videos, the registry therefore grows with the number of unique URIs and retains those URI strings (which may contain signed query parameters) until process death. This is a bounded-per-entry but unbounded-over-session memory/privacy-retention concern; it is not evidence of a native LibVLC leak.
+
+No code change is claimed in this audit entry. The next implementation step is to replace the unbounded per-URI registry with a lifecycle-safe bounded design that preserves stale-write rejection across player replacement and delayed callbacks. Add deterministic tests for URI churn, same-URI reopen, older delayed tickets, and concurrent issue/commit ordering before integrating it. Do not simply evict a sequencer on player disposal: resetting ticket numbering can allow a delayed ticket from an earlier session to collide with a newly issued ticket for the same URI.
+
+Validation status: source finding only. CI, instrumentation, and physical-device stress testing remain pending.
