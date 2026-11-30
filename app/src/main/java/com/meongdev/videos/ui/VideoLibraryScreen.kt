@@ -444,6 +444,7 @@ private fun loadBestVideoThumbnail(context: android.content.Context, video: Vide
     if (mediaStoreThumbnail != null && !isMostlyBlack(mediaStoreThumbnail)) {
         return mediaStoreThumbnail
     }
+    mediaStoreThumbnail?.recycle()
 
     val retriever = MediaMetadataRetriever()
     return try {
@@ -477,13 +478,12 @@ private fun loadBestVideoThumbnail(context: android.content.Context, video: Vide
             if (bestBrightness >= 24.0) break
         }
 
-        when {
-            bestFrame != null && bestBrightness >= 12.0 -> bestFrame
-            mediaStoreThumbnail != null -> { bestFrame?.recycle(); mediaStoreThumbnail }
-            else -> { bestFrame?.recycle(); null }
+        if (bestFrame != null && bestBrightness >= 12.0) bestFrame else {
+            bestFrame?.recycle()
+            null
         }
     } catch (_: Exception) {
-        mediaStoreThumbnail
+        null
     } finally {
         runCatching { retriever.release() }
     }
