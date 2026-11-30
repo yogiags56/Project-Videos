@@ -345,3 +345,10 @@
 - Preferences are loaded when the player opens and playback speed is reapplied once media tracks/duration become available. Retry resets the speed-restoration guard so the rate is reapplied to recreated media.
 - Aspect ratio supports the existing Auto option (stored as no forced ratio) and the explicit presets already exposed in the player.
 - CI is pending. Real-device verification is still required for codec/stream combinations and whether the selected aspect preference is applied consistently to the rendered video surface.
+
+
+## Build correction — Playback preferences initialization order
+
+- CI for `1acad4fc` exposed a Kotlin compile error: `playbackPrefs` was referenced before its declaration in `VideoPlayerScreen.kt`.
+- Commit `df033af9` moves the SharedPreferences declaration above the state initializers that read it. No playback behavior or persisted key format is changed.
+- Rebuild is required before treating Phase 3.9.2 as CI-passed. See prior failed build: [workflow #46358178850](https://github.com/yogiags56/Project-Videos/actions/runs/46358178850).
