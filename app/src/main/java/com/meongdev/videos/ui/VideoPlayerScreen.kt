@@ -170,8 +170,13 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val isHlsStream = remember(uriText) {
         uri.lastPathSegment?.substringBefore('?')?.endsWith(".m3u8", ignoreCase = true) == true
     }
-    val libVlc = remember { LibVLC(context, arrayListOf("--no-drop-late-frames", "--no-skip-frames")) }
-    val player = remember(libVlc) { MediaPlayer(libVlc) }
+    // Bind native player ownership to the media identity. If this composable is
+    // reused for another URI, Compose disposes the old player and creates a fresh
+    // LibVLC/MediaPlayer pair instead of reusing an already-released native object.
+    val libVlc = remember(context.applicationContext, uriText) {
+        LibVLC(context.applicationContext, arrayListOf("--no-drop-late-frames", "--no-skip-frames"))
+    }
+    val player = remember(libVlc, uriText) { MediaPlayer(libVlc) }
     var playing by remember { mutableStateOf(false) }
     var opening by remember { mutableStateOf(true) }
     var buffering by remember { mutableStateOf(false) }
