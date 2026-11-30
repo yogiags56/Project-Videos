@@ -175,3 +175,11 @@
 - The player does not attempt VLC initialization when a local source is already inaccessible, reducing avoidable native-player errors.
 - CI workflow [#46347670182](https://github.com/yogiags56/Project-Videos/actions/runs/46347670182) was running when this note was added.
 - Process recovery remains backed by the existing five-second playback-position persistence. Force-stop, process recreation, deleted/moved files, revoked URI permission, and network-source failure still require device validation.
+
+
+## Phase 3.6.10 — Process death recovery checkpoints
+
+- Commit `cb2ceb14` strengthens playback persistence for process recreation: checkpoints are saved on Activity `ON_PAUSE`, every two seconds during active playback, when the user pauses, after seeking, on background stop, and when the player is disposed.
+- The existing app-private SharedPreferences record remains the recovery source, and the library's Continue Watching entry can reopen the last indexed video at its saved position.
+- CI workflow [#46348002530](https://github.com/yogiags56/Project-Videos/actions/runs/46348002530) was running when this note was added.
+- This reduces the potential progress-loss window but does not guarantee a final callback when Android force-stops or kills the process. Validate by backgrounding under memory pressure, force-stop/relaunch, and reopening the same video on a physical device.
