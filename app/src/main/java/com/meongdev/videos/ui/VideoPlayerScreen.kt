@@ -751,9 +751,16 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         val restored = runCatching {
                             player.addSlave(IMedia.Slave.Type.Subtitle, savedUri, true)
                         }.getOrDefault(false)
-                        if (!restored) {
+                        if (restored) {
+                            // Migrate the legacy hashCode preference after the saved URI
+                            // has been accepted by LibVLC.
+                            playbackPrefs.edit()
+                                .putString(subtitlePreferenceKey, savedUri.toString())
+                                .remove("external_subtitle_uri_${uriText.hashCode()}")
+                                .apply()
+                        } else {
                             playbackPrefs.edit().remove(subtitlePreferenceKey)
-                            .remove("external_subtitle_uri_${uriText.hashCode()}").apply()
+                                .remove("external_subtitle_uri_${uriText.hashCode()}").apply()
                             releasePersistedSubtitlePermission(context, savedUri)
                             externalSubtitleMessage = "Subtitle eksternal tidak dapat dipulihkan. Pilih ulang file subtitle."
                         }
