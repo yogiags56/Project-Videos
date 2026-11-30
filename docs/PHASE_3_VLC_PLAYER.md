@@ -253,3 +253,12 @@
 - The subtitle menu now offers an explicit action to remove a saved external subtitle reference and release its permission.
 - The MIME filter support from `107cf9e6` passed CI: [workflow #46351360505](https://github.com/yogiags56/Project-Videos/actions/runs/46351360505).
 - The permission-cleanup commit still requires CI and on-device validation, including provider revocation and process recreation.
+
+
+## Phase 3.8.1 — HTTP(S) stream foundation
+
+- Commit `af45f631` adds HTTP(S) URL validation: a host is required and URLs containing embedded user-info credentials are rejected with a clear message.
+- HTTP(S) media receives explicit LibVLC network/live caching options (1500 ms network, 3000 ms live) to reduce startup instability on variable connections.
+- LibVLC playback errors now report a network-specific message for HTTP(S) streams rather than a generic local-file/codec error.
+- This is the initial stream foundation, not full adaptive streaming or automatic reconnection. Verify HTTPS/HTTP sources, redirects, authentication-free URLs, buffering behavior, and live streams on devices.
+- Latest commit requires CI confirmation.
