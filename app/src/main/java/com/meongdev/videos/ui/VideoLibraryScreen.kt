@@ -29,6 +29,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Search
@@ -95,6 +98,9 @@ fun VideoLibraryScreen() {
     var selectedFolder by remember { mutableStateOf<String?>(null) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var detailsVideo by remember { mutableStateOf<VideoItem?>(null) }
+    var renameVideo by remember { mutableStateOf<VideoItem?>(null) }
+    var renameValue by remember { mutableStateOf("") }
+    var deleteVideo by remember { mutableStateOf<VideoItem?>(null) }
     val scope = rememberCoroutineScope()
 
     fun reload() {
@@ -268,7 +274,7 @@ fun VideoLibraryScreen() {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(visible, key = { it.id }) { video -> VideoCard(video, onDetails = { detailsVideo = video }, onShare = { shareVideo(context, video) }) }
+                    items(visible, key = { it.id }) { video -> VideoCard(video, onDetails = { detailsVideo = video }, onShare = { shareVideo(context, video) }, onRename = { renameValue = video.name; renameVideo = video }, onDelete = { deleteVideo = video }) }
                 }
             }
         }
@@ -279,9 +285,10 @@ fun VideoLibraryScreen() {
 }
 
 @Composable
-private fun VideoCard(video: VideoItem, onDetails: () -> Unit, onShare: () -> Unit) {
+private fun VideoCard(video: VideoItem, onDetails: () -> Unit, onShare: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
     var thumbnail by remember(video.uri) { mutableStateOf<Bitmap?>(null) }
+    var actionsExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(video.uri) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             thumbnail = withContext(Dispatchers.IO) {
