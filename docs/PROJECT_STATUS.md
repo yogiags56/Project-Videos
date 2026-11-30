@@ -175,4 +175,5 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Commits: `2afd3817`, `bfcca4e8`, `0be1464b`.
 - Phase 3.9.11: delayed reconnect seek is stored as a Job, cancelled before a subsequent retry and before player teardown, and checks coroutine activity before native player access. Source commit: `a6f29680`.
 - Phase 3.9.12: added pure audio-focus and noisy-output policies, eight JUnit regression tests, and integrated the decisions into the Android focus listener/headset receiver. Commits: `6ad9ffc2`, `dec43ce6`, `954944fd`.
-- CI for the audio-focus integration and physical-device validation are pending; no claim is made about actual headset/Bluetooth behavior until device testing.
+- Phase 3.9.13: added `PlayerStatePolicy.kt` reducer and nine JUnit transition tests; integrated OPENING, PLAYING, PAUSED, BUFFERING, ENDED, ERROR, STOPPED, and RELEASED updates into `VideoPlayerScreen`. Retry and audio-focus denial now produce explicit state transitions. Commits: `52e8fd0f`, `a29ea053`, `61b538ef`, `71eef368`.
+- CI for player-state integration and physical-device validation are pending; no claim is made that native LibVLC callbacks have been exhaustively validated on device.
