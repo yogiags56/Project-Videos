@@ -86,7 +86,7 @@ import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
 
 private fun MediaPlayer.safeResumePosition(): Long = runCatching {
-    if (isSeekable) time.coerceAtLeast(0L) else 0L
+    normalizeResumePosition(isSeekable, time)
 }.getOrDefault(0L)
 
 private fun savePlaybackRecord(
