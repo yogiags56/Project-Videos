@@ -18,7 +18,7 @@ Last updated: 2026-11-30
 | 2 | Video Manager / MediaStore | Initial implementation committed; runtime/device testing pending |
 | 2.1 | Video details and sharing | Source committed; runtime/device testing pending |
 | 2.2 | File operations | Initial rename/delete source committed; CI and device validation pending |
-| 2.3 | Favorites and watch history | Not started |
+| 2.3 | Favorites | Initial implementation committed; CI/device validation pending |
 | 3 | LibVLC Video Player | Dependency declared; player UI/integration not started |
 | 4 | Advanced playback | Not started |
 | 5 | UI polish and QA | Not started |
@@ -57,7 +57,7 @@ Keep CI compilation validation separate from runtime/device validation. Do not c
 - CI invokes the installed Gradle distribution directly; Gradle wrapper scripts/JAR are not yet committed.
 - No device/emulator test evidence yet.
 - Video card tap does not launch playback; player integration belongs to Phase 3.
-- Rename and delete source flows are implemented; move/copy, favorites, and watch history remain pending.
+- Rename/delete and favorites source flows are implemented; move/copy and watch history remain pending.
 - Material 3 Expressive components, motion, and final typography will be expanded during UI polish.
 
 
@@ -69,3 +69,19 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Confirmation dialogs are implemented.
 - Android 11+ uses MediaStore consent requests before mutating shared media.
 - CI validation for the latest source commits is pending.
+
+
+## Latest successful thumbnail build
+- Workflow: [#46339928723](https://github.com/yogiags56/Project-Videos/actions/runs/46339928723)
+- Commit: `e003d586`
+- Job: Assemble debug APK — success
+- Build and artifact upload steps — success
+- Artifact: `Videos-debug-apk` (artifact ID `15342410022`, approx. 91 MB archive)
+- This verifies compilation/package only; the thumbnail fix still needs device verification against the videos that previously showed black/missing thumbnails.
+
+## Favorites implementation
+- Added Favorites bottom-navigation destination.
+- Favorite state stored in app-private SharedPreferences keyed by MediaStore content URI.
+- Search/sort controls are shared between Video and Favorites views.
+- Source commits: `7df74975`, `5c9dd1c8`, `c07c0992`.
+- CI/device validation for the latest Favorites commits is pending.
