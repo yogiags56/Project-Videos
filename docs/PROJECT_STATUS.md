@@ -294,3 +294,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - The initial language-preference commit `5330d056` failed Kotlin compilation because `playbackPrefs` was referenced before its declaration in Compose state initialization.
 - Commit `189d599d` moves the SharedPreferences declaration before all subtitle preference state that reads it. No feature behavior or saved preference keys were intentionally changed.
 - Validation workflow: [#46350988674](https://github.com/yogiags56/Project-Videos/actions/runs/46350988674).
+
+
+## Phase 3.7.6 — External subtitle document picker compatibility
+
+- Commit `107cf9e6` expands the Android OpenDocument MIME filter to include SubRip, ASS, SSA, WebVTT, plain-text, wildcard text, and generic binary providers.
+- This improves file discoverability in Storage Access Framework providers; it does not itself guarantee that every selected format is supported by the bundled LibVLC build.
+- The Kotlin build after the declaration-order fix `189d599d` completed successfully: [workflow #46350988674](https://github.com/yogiags56/Project-Videos/actions/runs/46350988674).
+- Validate SRT/ASS/SSA/VTT decoding and subtitle rendering on device. The latest MIME-filter commit requires its own CI confirmation.
