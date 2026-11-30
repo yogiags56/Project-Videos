@@ -195,3 +195,6 @@ The project owner confirmed the first debug APK installs and runs normally on th
 
 - Phase 3.9.20: per-video preference keys for playback speed, preferred subtitle language, aspect ratio, subtitle font size/color/background opacity, audio track, subtitle track, and subtitle delay now use SHA-256-derived keys. Added typed canonical-first readers and a one-time legacy `hashCode()` migration that preserves supported SharedPreferences value types and removes old keys after migration. Five key-policy regression tests were added. External subtitle URI keeps its separately audited migration path. Commits: `255f3361`, `44d69452`, `0cd1eb50`.
 - CI and device validation for preference restoration, legacy migration, and settings isolation between media remain pending.
+
+- Phase 3.9.21: periodic 2-second playback checkpoints now write only the SHA-256 resume-position key instead of rebuilding recent-history JSON and rewriting last-video metadata on every tick. Added a pure checkpoint cadence policy with four unit tests. Pause/stop/end/disposal paths continue using the full history record writer. Commits: `e9a2d650`, `447305fe`, `ca66765b`.
+- CI and device validation for background transitions, process termination, checkpoint durability, and race ordering remain pending.
