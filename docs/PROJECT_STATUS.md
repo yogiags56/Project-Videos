@@ -102,3 +102,15 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Player source commits: `9d2012a7`, `14448431`, `259e4214`, `990c3177`.
 - CI workflows for the initial player integration are running/pending; no successful player build is claimed yet.
 - Embedded track selection, gestures, aspect ratio, immersive fullscreen, PiP, error states, and device playback tests remain.
+
+
+## Phase 3.1 — Embedded track selection validated by CI
+- Workflow [#46341765566](https://github.com/yogiags56/Project-Videos/actions/runs/46341765566), commit `71c76036` — success.
+- Workflow [#46341777561](https://github.com/yogiags56/Project-Videos/actions/runs/46341777561), documentation commit `57df96ae` — success.
+- Audio track menu, embedded subtitle menu, subtitle disable action, and external subtitle picker are included.
+- Runtime selection on multi-track media remains untested on physical devices.
+
+## Phase 3.2 — Initial gesture controls
+- Commit `c1036a25` adds double-tap ±10-second seek, horizontal drag seek, left-side vertical brightness, and right-side vertical media-volume adjustment.
+- CI workflow [#46342200289](https://github.com/yogiags56/Project-Videos/actions/runs/46342200289) was triggered; result pending at documentation update.
+- Device validation and gesture sensitivity tuning remain required.
