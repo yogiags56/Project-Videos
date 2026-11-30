@@ -2,6 +2,8 @@ package com.meongdev.videos.ui
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +16,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -36,6 +42,7 @@ import kotlinx.coroutines.delay
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
+import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
 
 @Composable
@@ -48,6 +55,14 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var duration by remember { mutableStateOf(0f) }
     var position by remember { mutableStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
+    var speedMenu by remember { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableStateOf(1.0f) }
+    val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { subtitleUri ->
+        if (subtitleUri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(subtitleUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            runCatching { player.addSlave(IMedia.Slave.Type.Subtitle, subtitleUri, true) }
+        }
+    }
 
     DisposableEffect(player) {
         onDispose {
@@ -124,6 +139,23 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     )
                 }
                 Text(formatPlayerTime(duration.toLong()), color = Color.White, style = MaterialTheme.typography.labelMedium)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box {
+                    IconButton(onClick = { speedMenu = true }) { Icon(Icons.Rounded.Speed, contentDescription = "Kecepatan", tint = Color.White) }
+                    DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
+                        listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { rate ->
+                            DropdownMenuItem(text = { Text("${rate}x") }, onClick = { playbackSpeed = rate; player.rate = rate; speedMenu = false })
+                        }
+                    }
+                }
+                IconButton(onClick = { subtitlePicker.launch(arrayOf("application/x-subrip", "text/*", "application/octet-stream")) }) {
+                    Icon(Icons.Rounded.Subtitles, contentDescription = "Pilih subtitle", tint = Color.White)
+                }
             }
         }
     }
