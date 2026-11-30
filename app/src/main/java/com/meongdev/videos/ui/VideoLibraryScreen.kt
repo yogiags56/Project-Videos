@@ -103,6 +103,13 @@ fun VideoLibraryScreen() {
     var renameValue by remember { mutableStateOf("") }
     var deleteVideo by remember { mutableStateOf<VideoItem?>(null) }
     val scope = rememberCoroutineScope()
+    fun reload() {
+        scope.launch {
+            loading = true
+            videos = runCatching { repository.loadVideos() }.getOrDefault(emptyList())
+            loading = false
+        }
+    }
     var pendingFileOperation by remember { mutableStateOf<String?>(null) }
     var pendingRenameTarget by remember { mutableStateOf<VideoItem?>(null) }
     var pendingRenameText by remember { mutableStateOf<String?>(null) }
@@ -123,13 +130,6 @@ fun VideoLibraryScreen() {
         } else { pendingFileOperation = null; pendingRenameTarget = null; pendingRenameText = null }
     }
 
-    fun reload() {
-        scope.launch {
-            loading = true
-            videos = runCatching { repository.loadVideos() }.getOrDefault(emptyList())
-            loading = false
-        }
-    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
