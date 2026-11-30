@@ -157,3 +157,11 @@ The progress key previously used `String.hashCode()`, which has a 32-bit collisi
 Commits: `34263b5c` (policy), `19c2875f` (tests), `40e0a4ef` (integration).
 
 Remaining audit items: persistence writes are still SharedPreferences `apply()` checkpoints; force-stop/process-death behavior, checkpoint cadence, URI permission revocation, and resume accuracy need physical-device tests. Other per-media preferences still use hashCode-based keys and are outside this progress-key migration.
+
+## Phase 3.9.19 — external subtitle URI ownership
+
+Added `SubtitleResourceOwnershipPolicy.kt` and five unit tests. External subtitle references now use a SHA-256-derived per-video preference key; older `external_subtitle_uri_<hashCode>` values remain readable and are migrated after LibVLC successfully restores the subtitle. When replacing a persisted subtitle, the previous URI grant is released only after the replacement is accepted by LibVLC and the new persisted read grant is confirmed. If the new subtitle is accepted only for the current session, the previous persisted reference/grant is preserved. Failed subtitle additions do not overwrite the previous saved reference. The remove action releases the persisted grant and clears both canonical and legacy keys.
+
+Commits: `d22ec0d9` (policy), `a020aa02` (tests), `03a555ac` (ownership integration), `4ee98a62` (legacy migration).
+
+Device validation remains necessary across document providers, process recreation, URI grant revocation, replacement/removal flows, and actual LibVLC subtitle loading. Subtitle track ID persistence and remaining per-video preference keys still require a separate audit.
