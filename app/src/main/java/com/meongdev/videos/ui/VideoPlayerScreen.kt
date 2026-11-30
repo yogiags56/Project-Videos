@@ -277,7 +277,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         if (!networkAvailable) {
             playerError = "Belum ada koneksi internet yang tervalidasi. Periksa jaringan lalu coba lagi."
         } else {
-            val resumePosition = player.time.coerceAtLeast(0L)
+            val resumePosition = player.safeResumePosition()
                 .takeIf { player.isSeekable && duration > 0f && it < duration.toLong() - 10_000L } ?: 0L
             opening = true
             buffering = false
@@ -958,7 +958,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 onValueChangeFinished = {
                     if (canSeek && duration > 0f) {
                         player.time = position.toLong()
-                        savePlaybackRecord(playbackPrefs, uriText, title, position.toLong())
+                        savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
                     }
                     dragging = false
                 },
@@ -973,7 +973,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 IconButton(onClick = {
                     if (player.isPlaying) {
                         player.pause()
-                        savePlaybackRecord(playbackPrefs, uriText, title, player.time.coerceAtLeast(0L))
+                        savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
                     } else if (requestPlaybackFocus()) player.play()
                 }) {
                     Icon(
