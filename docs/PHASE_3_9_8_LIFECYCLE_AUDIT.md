@@ -89,3 +89,9 @@ The source changes are committed. CI status has not yet been confirmed for these
 Extracted `runCleanupActions` into the pure Kotlin policy file and wired the native player teardown to use it. Added JUnit coverage for continuation after a thrown cleanup action, deterministic order, and empty action lists. This tests orchestration behavior only; it does not prove that Android/LibVLC native resources are leak-free.
 
 Commits: `c67eef26`, `ba4916ea`, `d2fb5245`.
+
+## Phase 3.9.10 — background playback lifecycle policy
+
+Added pure lifecycle decisions for ON_STOP and ON_START. Normal backgrounding pauses only active playback and records a resume request; PiP playback is not paused. On foreground return, resume intent is cleared only after audio focus is granted and playback is allowed to resume. If focus is denied, the resume request remains pending. Six JUnit tests cover these decision branches.
+
+Source/test commits: `2afd3817`, `bfcca4e8`, `0be1464b`.
