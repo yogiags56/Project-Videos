@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -170,6 +172,15 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
     val lastPlayedVideo = remember(videos, lastPlayedUri) {
         videos.firstOrNull { it.uri.toString() == lastPlayedUri }
     }
+    val recentUris = remember(videos, lastPlayedUri) {
+        runCatching {
+            val json = org.json.JSONArray(playbackPrefs.getString("recent_video_uris", "[]"))
+            (0 until json.length()).map { json.optString(it) }.filter { it.isNotBlank() }
+        }.getOrDefault(emptyList())
+    }
+    val recentVideos = remember(videos, recentUris) {
+        recentUris.mapNotNull { uri -> videos.firstOrNull { it.uri.toString() == uri } }.distinctBy { it.uri.toString() }
+    }
 
     Scaffold(
         topBar = {
@@ -245,6 +256,42 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
+            if (selectedTab == 0 && recentVideos.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Baru ditonton", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = {
+                        playbackPrefs.edit().remove("recent_video_uris").remove("last_video_uri").remove("last_video_title").apply()
+                        recentUris.forEach { playbackPrefs.edit().remove("position_${it.hashCode()}").apply() }
+                        reload()
+                    }) { Text("Hapus riwayat") }
+                }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowItems(recentVideos, key = { it.uri.toString() }) { recentVideo ->
+                        Card(
+                            onClick = { onPlayVideo(recentVideo) },
+                            modifier = Modifier.size(width = 176.dp, height = 76.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Text(recentVideo.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
             if (selectedTab == 0 && lastPlayedVideo != null) {
                 Card(
                     onClick = { onPlayVideo(lastPlayedVideo) },
