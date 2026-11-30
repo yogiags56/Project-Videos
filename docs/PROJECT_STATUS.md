@@ -191,3 +191,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - CI workflows [#46345342106](https://github.com/yogiags56/Project-Videos/actions/runs/46345342106) and [#46345359091](https://github.com/yogiags56/Project-Videos/actions/runs/46345359091) are pending.
 - Native LibVLC event handling passed workflow [#46344950235](https://github.com/yogiags56/Project-Videos/actions/runs/46344950235).
 - Physical-device audio interruption and headset tests remain outstanding.
+
+
+## Phase 3.6.5 — Headset disconnect safety
+
+- Commit `f48ab40b` adds handling for Android's `ACTION_AUDIO_BECOMING_NOISY`: pause playback, save progress, and do not auto-resume after audio output disconnects.
+- CI workflow [#46345698487](https://github.com/yogiags56/Project-Videos/actions/runs/46345698487) is pending.
+- Audio focus implementation and follow-up correction passed CI workflows [#46345342106](https://github.com/yogiags56/Project-Videos/actions/runs/46345342106) and [#46345359091](https://github.com/yogiags56/Project-Videos/actions/runs/46345359091).
+- Wired/Bluetooth device validation remains outstanding.
