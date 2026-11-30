@@ -46,6 +46,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -99,6 +102,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", Context.MODE_PRIVATE) }
     val historyKey = remember(uriText) { "position_${uriText.hashCode()}" }
     val activity = remember(context) { context.findActivity() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumeAfterBackground by remember(uriText) { mutableStateOf(false) }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { subtitleUri ->
         if (subtitleUri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(subtitleUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -125,6 +130,36 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 WindowCompat.setDecorFitsSystemWindows(window, true)
             }
         }
+    }
+
+    DisposableEffect(lifecycleOwner, player, historyKey) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    val inPictureInPicture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                        activity?.isInPictureInPictureMode == true
+                    if (!inPictureInPicture) {
+                        resumeAfterBackground = player.isPlaying
+                        if (player.time > 0L) {
+                            playbackPrefs.edit().putLong(historyKey, player.time)
+                                .putString("last_video_uri", uriText)
+                                .putString("last_video_title", title)
+                                .apply()
+                        }
+                        if (resumeAfterBackground) player.pause()
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (resumeAfterBackground) {
+                        resumeAfterBackground = false
+                        player.play()
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     DisposableEffect(player, historyKey) {
