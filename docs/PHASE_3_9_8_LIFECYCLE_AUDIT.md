@@ -199,3 +199,5 @@ Added `PlayerStateRecoveryPolicy.kt` and seven unit tests. `VideoPlayerScreen` n
 Commits: `009d4594` (policy), `2002a10a` (tests), `b03ef974` (listener/lifecycle integration), `99025482` (seek bounds).
 
 This is in-process lifecycle recovery, not a guarantee of seamless process-death restoration. The snapshot position is retained as recovery context; the same native player instance is paused/resumed across ordinary background transitions, so foreground recovery does not force a redundant seek. Process recreation still relies on persisted resume position. Real-device validation is required for PiP, focus loss, event queue ordering, and reconnect behavior.
+
+- Follow-up hardening: lifecycle observer now reads the latest Compose playback state and retry generation through `rememberUpdatedState`, avoiding stale values captured when the observer was first registered. Commit: `7776c6a3`.
