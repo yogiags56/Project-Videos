@@ -64,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -195,6 +196,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val nativeReleaseGate = remember(player, libVlc) { AtomicBoolean(false) }
     var playing by remember { mutableStateOf(false) }
     var playerState by remember(uriText) { mutableStateOf(PlayerPlaybackState.IDLE) }
+    val currentPlayerState by rememberUpdatedState(playerState)
     var opening by remember { mutableStateOf(true) }
     var buffering by remember { mutableStateOf(false) }
     var bufferingPercent by remember { mutableStateOf(0f) }
@@ -202,6 +204,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var automaticReconnectAttempts by remember(uriText) { mutableStateOf(0) }
     var automaticReconnectPending by remember(uriText) { mutableStateOf(false) }
     var retryGeneration by remember(uriText) { mutableStateOf(0) }
+    val currentRetryGeneration by rememberUpdatedState(retryGeneration)
     var playerError by remember { mutableStateOf<String?>(null) }
     var duration by remember { mutableStateOf(0f) }
     var canSeek by remember(uriText) { mutableStateOf(false) }
@@ -670,11 +673,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     )
                     if (decision.shouldPause) {
                         val wasPlaying = player.isPlaying
-                        val snapshotState = playerState
+                        val snapshotState = currentPlayerState
                         val resumePosition = player.safeResumePosition()
                         savePlaybackRecord(playbackPrefs, uriText, title, resumePosition)
                         recoverySnapshot = PlayerRecoverySnapshot(
-                            mediaGeneration = retryGeneration,
+                            mediaGeneration = currentRetryGeneration,
                             playbackState = snapshotState,
                             resumePositionMs = resumePosition,
                             wasPlaying = wasPlaying
@@ -689,7 +692,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     val shouldResume = snapshot?.let {
                         shouldResumeRecoveredPlayback(
                             snapshot = it,
-                            currentGeneration = retryGeneration,
+                            currentGeneration = currentRetryGeneration,
                             audioFocusGranted = focusGranted,
                             isInPictureInPictureMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                                 activity?.isInPictureInPictureMode == true
