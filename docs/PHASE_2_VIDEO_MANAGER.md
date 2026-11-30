@@ -39,3 +39,12 @@ The latest CI run is in progress. Do not declare build or device validation succ
 - After a successful consent result, the library is reloaded.
 
 Validation status: source implementation committed; compilation and on-device behavior still require CI and device testing. Move/copy operations are not yet implemented.
+
+
+## Phase 2.1 — Thumbnail reliability improvement
+- Keep MediaStore `loadThumbnail()` as the fast first choice on Android 10+.
+- If the MediaStore thumbnail is absent or nearly black, attempt frame extraction through `MediaMetadataRetriever`.
+- Probe multiple early/middle timestamps and select a frame with better sampled luminance.
+- Use the MediaStore image as fallback if extracted frames are unusable; otherwise let the UI show its video-file placeholder.
+- Use scaled frame extraction on API 27+ to reduce memory pressure.
+- Validation: source committed; CI compilation and device checks are pending. Brightness is only a heuristic; intentionally dark scenes may still have dark thumbnails.
