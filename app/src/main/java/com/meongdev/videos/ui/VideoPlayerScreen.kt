@@ -154,6 +154,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var subtitleDelayMs by remember(uriText) { mutableStateOf(0L) }
     var subtitleDelayRestored by remember(uriText) { mutableStateOf(false) }
     var subtitleSelectionRestored by remember(uriText) { mutableStateOf(false) }
+    var preferredSubtitleLanguage by remember(uriText) {
+        mutableStateOf(playbackPrefs.getString("subtitle_language_${uriText.hashCode()}", "id") ?: "id")
+    }
     var externalSubtitleRestored by remember(uriText) { mutableStateOf(false) }
     var externalSubtitleMessage by remember { mutableStateOf<String?>(null) }
     var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
@@ -458,9 +461,35 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 if (savedTrackName == "__disabled__") {
                     runCatching { player.setSpuTrack(-1) }
                 } else if (!savedTrackName.isNullOrBlank()) {
-                    subtitleTracks.firstOrNull { it.name == savedTrackName && it.id >= 0 }?.let { track ->
+                    subtitleTracks.firstOrNull {
+                        it.id >= 0 && (it.name == savedTrackName || it.id.toString() == savedTrackName)
+                    }?.let { track ->
                         runCatching { player.setSpuTrack(track.id) }
+                    } ?: run {
+                        // The saved track may have a different ID/name in this file version.
+                        // Fall back to the preferred language only when no saved track matches.
+                        val aliases = when (preferredSubtitleLanguage) {
+                            "id" -> listOf("indonesian", "bahasa indonesia", "indo", "ind")
+                            "en" -> listOf("english", "eng")
+                            "ja" -> listOf("japanese", "日本語", "jpn")
+                            "ar" -> listOf("arabic", "العربية", "ara")
+                            else -> emptyList()
+                        }
+                        subtitleTracks.firstOrNull { track ->
+                            track.id >= 0 && aliases.any { alias -> track.name.orEmpty().lowercase().contains(alias) }
+                        }?.let { track -> runCatching { player.setSpuTrack(track.id) } }
                     }
+                } else if (preferredSubtitleLanguage != "auto") {
+                    val aliases = when (preferredSubtitleLanguage) {
+                        "id" -> listOf("indonesian", "bahasa indonesia", "indo", "ind")
+                        "en" -> listOf("english", "eng")
+                        "ja" -> listOf("japanese", "日本語", "jpn")
+                        "ar" -> listOf("arabic", "العربية", "ara")
+                        else -> emptyList()
+                    }
+                    subtitleTracks.firstOrNull { track ->
+                        track.id >= 0 && aliases.any { alias -> track.name.orEmpty().lowercase().contains(alias) }
+                    }?.let { track -> runCatching { player.setSpuTrack(track.id) } }
                 }
                 subtitleSelectionRestored = true
             }
@@ -727,6 +756,32 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 Box {
                     IconButton(onClick = { subtitleMenu = true }) { Icon(Icons.Rounded.Subtitles, contentDescription = "Subtitle", tint = Color.White) }
                     DropdownMenu(expanded = subtitleMenu, onDismissRequest = { subtitleMenu = false }) {
+                        DropdownMenuItem(text = { Text("Bahasa pilihan: ${when (preferredSubtitleLanguage) { "id" -> "Indonesia"; "en" -> "English"; "ja" -> "日本語"; "ar" -> "العربية"; else -> "Otomatis" }}") }, enabled = false, onClick = {})
+                        listOf("auto" to "Otomatis", "id" to "Indonesia", "en" to "English", "ja" to "日本語", "ar" to "العربية").forEach { (code, label) ->
+                            DropdownMenuItem(
+                                text = { Text("Gunakan bahasa $label") },
+                                onClick = {
+                                    preferredSubtitleLanguage = code
+                                    playbackPrefs.edit().putString("subtitle_language_${uriText.hashCode()}", code).apply()
+                                    if (code != "auto") {
+                                        val aliases = when (code) {
+                                            "id" -> listOf("indonesian", "bahasa indonesia", "indo", "ind")
+                                            "en" -> listOf("english", "eng")
+                                            "ja" -> listOf("japanese", "日本語", "jpn")
+                                            "ar" -> listOf("arabic", "العربية", "ara")
+                                            else -> emptyList()
+                                        }
+                                        subtitleTracks.firstOrNull { track ->
+                                            track.id >= 0 && aliases.any { alias -> track.name.orEmpty().lowercase().contains(alias) }
+                                        }?.let { track ->
+                                            player.setSpuTrack(track.id)
+                                            playbackPrefs.edit().putString("subtitle_track_${uriText.hashCode()}", track.name ?: track.id.toString()).apply()
+                                        }
+                                    }
+                                    subtitleMenu = false
+                                }
+                            )
+                        }
                         DropdownMenuItem(text = { Text("Nonaktifkan subtitle") }, onClick = {
                             player.setSpuTrack(-1)
                             playbackPrefs.edit().putString("subtitle_track_${uriText.hashCode()}", "__disabled__").apply()
