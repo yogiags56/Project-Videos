@@ -201,3 +201,11 @@ Commits: `009d4594` (policy), `2002a10a` (tests), `b03ef974` (listener/lifecycle
 This is in-process lifecycle recovery, not a guarantee of seamless process-death restoration. The snapshot position is retained as recovery context; the same native player instance is paused/resumed across ordinary background transitions, so foreground recovery does not force a redundant seek. Process recreation still relies on persisted resume position. Real-device validation is required for PiP, focus loss, event queue ordering, and reconnect behavior.
 
 - Follow-up hardening: lifecycle observer now reads the latest Compose playback state and retry generation through `rememberUpdatedState`, avoiding stale values captured when the observer was first registered. Commit: `7776c6a3`.
+
+## Phase 3.9.24 — persistence race-condition hardening
+
+The recent-history update previously performed a read/modify/write of `recent_video_uris` without a shared synchronization boundary. Added `mergeRecentPlaybackUris()` to promote the current URI, remove blank/duplicate entries, preserve newest-first order, and cap the list at 20. Added a process-wide `PlaybackPersistenceLock` monitor and use it for both position-only checkpoints and full playback-record writes, serializing SharedPreferences editor creation/application and the history read/modify/write section within this app process. Four pure unit tests cover promotion, duplicate/blank cleanup, maximum size, and invalid input.
+
+Commits: `c72050f4` (policy), `4be3626d` (tests), `ee689e1f` (writer integration), `4ca11990` and `38447693` (policy/test cleanup).
+
+Limitations: `SharedPreferences.apply()` remains asynchronous; the monitor is process-local and does not coordinate multiple Android processes. It also cannot determine that a position sampled earlier is stale if that write is submitted later. Do not treat this as a guarantee against force-stop/process death. CI and real-device race/process-death tests remain pending.
