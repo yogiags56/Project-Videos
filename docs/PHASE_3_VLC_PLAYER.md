@@ -228,3 +228,10 @@
 - Choosing a language preference is saved per video. If no matching track is exposed, the player leaves the current/default selection unchanged rather than selecting an unrelated track.
 - CI workflow [#46350099019](https://github.com/yogiags56/Project-Videos/actions/runs/46350099019) was running when this note was added.
 - Track-name metadata and language aliases vary by media/container. Validate on real files with language metadata and test external subtitle files separately; this selection currently relies on VLC's exposed track names and does not parse subtitle file contents.
+
+
+## Phase 3.7.5 — Subtitle language preference build fix
+
+- The initial language-preference commit `5330d056` failed Kotlin compilation because `playbackPrefs` was referenced before its declaration in Compose state initialization.
+- Commit `189d599d` moves the SharedPreferences declaration before all subtitle preference state that reads it. No feature behavior or saved preference keys were intentionally changed.
+- Validation workflow: [#46350988674](https://github.com/yogiags56/Project-Videos/actions/runs/46350988674).
