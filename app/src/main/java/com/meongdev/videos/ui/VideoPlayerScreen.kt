@@ -239,25 +239,23 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val focusListener = remember(player) {
         AudioManager.OnAudioFocusChangeListener { change ->
-            when (change) {
-                AudioManager.AUDIOFOCUS_LOSS -> {
-                    resumeAfterFocusLoss = false
-                    if (player.isPlaying) player.pause()
-                    runCatching { player.setVolume(100) }
-                }
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                    resumeAfterFocusLoss = player.isPlaying
-                    if (resumeAfterFocusLoss) player.pause()
-                    runCatching { player.setVolume(100) }
-                }
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> runCatching { player.setVolume(30) }
-                AudioManager.AUDIOFOCUS_GAIN -> {
-                    runCatching { player.setVolume(100) }
-                    if (resumeAfterFocusLoss) {
-                        resumeAfterFocusLoss = false
-                        player.play()
-                    }
-                }
+            val event = when (change) {
+                AudioManager.AUDIOFOCUS_LOSS -> AudioFocusEvent.LOSS
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> AudioFocusEvent.LOSS_TRANSIENT
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> AudioFocusEvent.LOSS_TRANSIENT_CAN_DUCK
+                AudioManager.AUDIOFOCUS_GAIN -> AudioFocusEvent.GAIN
+                else -> null
+            }
+            if (event != null) {
+                val decision = decideAudioFocusChange(
+                    event = event,
+                    isPlaying = player.isPlaying,
+                    resumePending = resumeAfterFocusLoss
+                )
+                resumeAfterFocusLoss = decision.resumePending
+                runCatching { player.setVolume(decision.volumePercent) }
+                if (decision.shouldPause) runCatching { player.pause() }
+                if (decision.shouldResume) runCatching { player.play() }
             }
         }
     }
@@ -438,8 +436,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             override fun onReceive(receiverContext: Context?, intent: Intent?) {
                 if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
                     // Never resume automatically after a headset disconnect.
-                    resumeAfterFocusLoss = false
-                    if (player.isPlaying) {
+                    val decision = decideNoisyOutput(isPlaying = player.isPlaying)
+                    resumeAfterFocusLoss = decision.resumePending
+                    if (decision.shouldPause) {
                         player.pause()
                         savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
                     }
