@@ -38,3 +38,7 @@ Do not mark any of these checks as passed until the GitHub Actions run provides 
 The first workflow attempts failed before Gradle ran: `android-actions/setup-android@v3` attempted to resolve the deprecated SDK package `tools` and exited with code 1. This was an SDK setup failure, not evidence of an application compilation failure.
 
 The workflow now uses the Android SDK already provisioned on the GitHub-hosted Ubuntu runner and invokes its command-line tools directly to accept licenses and install platform 36, build-tools 36.0.0, and platform-tools. The next workflow run must confirm whether this correction works.
+
+
+## Second SDK provisioning failure and follow-up
+The next CI log showed that `/usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager` does not exist on the hosted runner. The previous fixed-path assumption was incorrect. The workflow now discovers `sdkmanager` under the configured SDK root instead of assuming a specific cmdline-tools version/path, prints the selected path, and fails with a diagnostic listing if none is found. Await the next run before claiming the build is unblocked.
