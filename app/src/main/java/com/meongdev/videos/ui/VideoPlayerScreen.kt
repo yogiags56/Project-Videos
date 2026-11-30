@@ -262,6 +262,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val uiScope = rememberCoroutineScope()
     // Keep the delayed seek job scoped to this media identity and cancel it before retry/teardown.
     var reconnectSeekJob by remember(uriText) { mutableStateOf<Job?>(null) }
+    var recoverySnapshot by remember(uriText) { mutableStateOf<PlayerRecoverySnapshot?>(null) }
     var resumeAfterBackground by remember(uriText) { mutableStateOf(false) }
     var resumeAfterFocusLoss by remember(uriText) { mutableStateOf(false) }
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -581,10 +582,16 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(player, uiScope) {
+    DisposableEffect(player, uiScope, retryGeneration, nativeReleaseGate) {
+        val listenerGeneration = retryGeneration
         val listener = MediaPlayer.EventListener { event ->
             if (event != null) {
                 uiScope.launch {
+                    if (!shouldAcceptPlayerCallback(
+                            callbackGeneration = listenerGeneration,
+                            currentGeneration = retryGeneration,
+                            resourcesReleased = nativeReleaseGate.get()
+                        )) return@launch
                     when (event.type) {
                         MediaPlayer.Event.Opening -> {
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
@@ -662,18 +669,35 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         isInPictureInPictureMode = inPictureInPicture
                     )
                     if (decision.shouldPause) {
-                        savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
+                        val wasPlaying = player.isPlaying
+                        val snapshotState = playerState
+                        val resumePosition = player.safeResumePosition()
+                        savePlaybackRecord(playbackPrefs, uriText, title, resumePosition)
+                        recoverySnapshot = PlayerRecoverySnapshot(
+                            mediaGeneration = retryGeneration,
+                            playbackState = snapshotState,
+                            resumePositionMs = resumePosition,
+                            wasPlaying = wasPlaying
+                        )
                         resumeAfterBackground = decision.resumePending
                         player.pause()
                     }
                 }
                 Lifecycle.Event.ON_START -> {
-                    val decision = decideBackgroundStart(
-                        resumePending = resumeAfterBackground,
-                        audioFocusGranted = if (resumeAfterBackground) requestPlaybackFocus() else false
-                    )
-                    resumeAfterBackground = decision.resumePending
-                    if (decision.shouldResume) player.play()
+                    val snapshot = recoverySnapshot
+                    val focusGranted = if (snapshot?.wasPlaying == true) requestPlaybackFocus() else false
+                    val shouldResume = snapshot?.let {
+                        shouldResumeRecoveredPlayback(
+                            snapshot = it,
+                            currentGeneration = retryGeneration,
+                            audioFocusGranted = focusGranted,
+                            isInPictureInPictureMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                                activity?.isInPictureInPictureMode == true
+                        )
+                    } ?: false
+                    recoverySnapshot = null
+                    resumeAfterBackground = false
+                    if (shouldResume) player.play()
                 }
                 else -> Unit
             }
