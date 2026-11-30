@@ -758,9 +758,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             if (!audioTrackSelectionRestored && audioTracks.isNotEmpty()) {
                 val savedAudioTrackName = getStringMediaPreference(playbackPrefs, "audio_track", uriText, null)
                 if (!savedAudioTrackName.isNullOrBlank()) {
-                    audioTracks.firstOrNull { track ->
-                        track.id >= 0 && (track.name == savedAudioTrackName || track.id.toString() == savedAudioTrackName)
-                    }?.let { track ->
+                    findRestorableTrack(
+                        audioTracks.map { RestorableTrack(it.id, it.name) },
+                        savedAudioTrackName
+                    )?.let { track ->
                         runCatching { player.setAudioTrack(track.id) }
                     }
                 }
@@ -797,9 +798,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 if (savedTrackName == "__disabled__") {
                     runCatching { player.setSpuTrack(-1) }
                 } else if (!savedTrackName.isNullOrBlank()) {
-                    subtitleTracks.firstOrNull {
-                        it.id >= 0 && (it.name == savedTrackName || it.id.toString() == savedTrackName)
-                    }?.let { track ->
+                    findRestorableTrack(
+                        subtitleTracks.map { RestorableTrack(it.id, it.name) },
+                        savedTrackName
+                    )?.let { track ->
                         runCatching { player.setSpuTrack(track.id) }
                     } ?: run {
                         // The saved track may have a different ID/name in this file version.
@@ -811,9 +813,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             "ar" -> listOf("arabic", "العربية", "ara")
                             else -> emptyList()
                         }
-                        subtitleTracks.firstOrNull { track ->
-                            track.id >= 0 && aliases.any { alias -> track.name.orEmpty().lowercase().contains(alias) }
-                        }?.let { track -> runCatching { player.setSpuTrack(track.id) } }
+                        findTrackForLanguage(
+                            subtitleTracks.map { RestorableTrack(it.id, it.name) },
+                            aliases
+                        )?.let { track -> runCatching { player.setSpuTrack(track.id) } }
                     }
                 } else if (preferredSubtitleLanguage != "auto") {
                     val aliases = when (preferredSubtitleLanguage) {
@@ -823,9 +826,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         "ar" -> listOf("arabic", "العربية", "ara")
                         else -> emptyList()
                     }
-                    subtitleTracks.firstOrNull { track ->
-                        track.id >= 0 && aliases.any { alias -> track.name.orEmpty().lowercase().contains(alias) }
-                    }?.let { track -> runCatching { player.setSpuTrack(track.id) } }
+                    findTrackForLanguage(
+                        subtitleTracks.map { RestorableTrack(it.id, it.name) },
+                        aliases
+                    )?.let { track -> runCatching { player.setSpuTrack(track.id) } }
                 }
                 subtitleSelectionRestored = true
             }
