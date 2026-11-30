@@ -42,3 +42,7 @@ This is the first confirmed green build. The uploaded artifact is a debug APK ar
 2. Verify first launch, Dynamic Color, navigation, and permission prompt.
 3. Verify video discovery, folder navigation, thumbnails, search, sorting, details, and sharing.
 4. Record device model, Android version, observed results, and bugs before marking Phase 2 validated.
+
+
+## Phase 2.2 compile issue found
+The first CI run after adding rename/delete actions failed at Kotlin compilation because the local `reload()` function was declared after a consent-result callback that referenced it. Moved the local function above the callback so the reference is in scope. The next CI run is the validation gate for this fix and the thumbnail fallback changes.
