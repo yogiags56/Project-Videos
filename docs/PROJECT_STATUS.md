@@ -156,3 +156,14 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Delay range: -10,000 ms to +10,000 ms, in 250 ms increments, plus reset.
 - Workflow [#46343200609](https://github.com/yogiags56/Project-Videos/actions/runs/46343200609) was still running at the time of this update.
 - Documentation commit `537a2a7b`.
+
+
+## Phase 3.5 — Subtitle API correction
+- CI for the correction commit `c0ebeb9c` passed: workflow [#46343652247](https://github.com/yogiags56/Project-Videos/actions/runs/46343652247).
+- Documentation commit `0c825ee0` also passed workflow [#46343670921](https://github.com/yogiags56/Project-Videos/actions/runs/46343670921).
+- Unsupported subtitle text scaling UI was removed; subtitle delay remains. Text size customization is deferred until an API supported by the pinned LibVLC version is verified.
+
+## Phase 3.6 — Initial player reliability
+- Commit `621750ea` adds a loading indicator, bounded open timeout, and guarded media/view initialization with user-facing fallback error text.
+- Workflow [#46343961462](https://github.com/yogiags56/Project-Videos/actions/runs/46343961462) was running at the time of this update.
+- This does not yet subscribe to LibVLC native error events; codec-specific errors and physical-device playback still need validation.
