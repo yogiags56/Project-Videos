@@ -167,3 +167,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Commit `621750ea` adds a loading indicator, bounded open timeout, and guarded media/view initialization with user-facing fallback error text.
 - Workflow [#46343961462](https://github.com/yogiags56/Project-Videos/actions/runs/46343961462) was running at the time of this update.
 - This does not yet subscribe to LibVLC native error events; codec-specific errors and physical-device playback still need validation.
+
+
+## Phase 3.6.2 — Background lifecycle handling
+
+- Commit `a50a3cbe` adds pause-and-resume behavior across app background/foreground transitions and saves playback progress on backgrounding.
+- PiP mode is excluded from automatic pause handling.
+- CI workflow [#46344621807](https://github.com/yogiags56/Project-Videos/actions/runs/46344621807) is pending.
+- Device validation remains required.
