@@ -206,3 +206,6 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - CI and device validation for callback ordering, background/foreground transitions, PiP, audio focus, process recreation, and real streaming reconnect remain pending.
 
 - Follow-up hardening: lifecycle observer now reads the latest Compose playback state and retry generation through `rememberUpdatedState`, avoiding stale values captured when the observer was first registered. Commit: `7776c6a3`.
+
+- Phase 3.9.24: added deterministic newest-first recent-history merging (blank/duplicate removal and bounded 20-item list) and serialized position-only/full-record SharedPreferences edits through one process-wide monitor. This prevents concurrent read-modify-write history updates and interleaving between checkpoint and full-record preference edits within the app process. Added four pure unit tests. Commits: `c72050f4`, `4be3626d`, `ee689e1f`, `4ca11990`, `38447693`.
+- CI for Phase 3.9.24 is running. This synchronization does not provide cross-process locking, synchronous disk durability, or protection against a stale position captured earlier but submitted later; those remain explicit validation/follow-up items. Device/process-death testing is pending.
