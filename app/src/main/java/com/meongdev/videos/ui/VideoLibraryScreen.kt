@@ -147,7 +147,7 @@ fun VideoLibraryScreen() {
         if (granted) reload()
     }
 
-    val visible = remember(videos, search, sort, selectedFolder) {
+    val visible = remember(videos, search, sort, selectedFolder, selectedTab, favoriteUris) {
         val filtered = videos.filter {
             (selectedFolder == null || it.folderPath == selectedFolder) &&
                 (selectedTab != 2 || it.uri.toString() in favoriteUris) &&
@@ -197,7 +197,7 @@ fun VideoLibraryScreen() {
                     }
                 },
                 actions = {
-                    if (selectedTab == 0) {
+                    if (selectedTab != 1) {
                         Box {
                             IconButton(onClick = { menuOpen = true }) {
                                 Icon(Icons.Rounded.Sort, contentDescription = "Urutkan")
@@ -239,7 +239,7 @@ fun VideoLibraryScreen() {
         }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
-            if (selectedTab == 0) {
+            if (selectedTab != 1) {
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
