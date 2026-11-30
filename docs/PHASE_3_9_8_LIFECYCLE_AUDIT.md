@@ -165,3 +165,13 @@ Added `SubtitleResourceOwnershipPolicy.kt` and five unit tests. External subtitl
 Commits: `d22ec0d9` (policy), `a020aa02` (tests), `03a555ac` (ownership integration), `4ee98a62` (legacy migration).
 
 Device validation remains necessary across document providers, process recreation, URI grant revocation, replacement/removal flows, and actual LibVLC subtitle loading. Subtitle track ID persistence and remaining per-video preference keys still require a separate audit.
+
+## Phase 3.9.20 — per-video preference key migration
+
+Added `MediaPreferenceKeyPolicy.kt` with SHA-256-derived namespaced keys, typed canonical-first readers (String/Int/Long/Float), and a one-time migration routine for supported SharedPreferences primitive types. Migrated per-video settings: playback speed, subtitle language, aspect ratio, subtitle font size, subtitle color, subtitle background opacity, audio track, subtitle track, and subtitle delay. Legacy hashCode values are copied only when the canonical key is absent, then legacy keys are removed. The external subtitle URI preference remains on its separate URI-grant-aware migration path.
+
+Added seven pure policy tests for stable keys, media isolation, namespace isolation, legacy key shape, canonical precedence, fallback, and missing values.
+
+Commits: `255f3361` (policy), `44d69452` (tests), `0cd1eb50` (player integration).
+
+Device validation remains required for settings restoration, migration of existing installs, and ensuring settings remain isolated across different videos. The migration currently targets SharedPreferences primitive types used by this player; it does not change global app settings or library metadata.
