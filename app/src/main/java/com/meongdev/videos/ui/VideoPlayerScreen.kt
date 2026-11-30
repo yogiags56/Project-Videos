@@ -568,14 +568,16 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
 
     DisposableEffect(player, historyKey) {
         onDispose {
-            // Isolate teardown actions so one failure cannot block remaining releases.
-            runCatching { savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition()) }
-            abandonPlaybackFocus()
-            runCatching { player.stop() }
-            runCatching { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
-            runCatching { player.detachViews() }
-            runCatching { player.release() }
-            runCatching { libVlc.release() }
+            // Keep teardown ordering deterministic and continue after individual failures.
+            runCleanupActions(
+                { savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition()) },
+                { abandonPlaybackFocus() },
+                { player.stop() },
+                { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED },
+                { player.detachViews() },
+                { player.release() },
+                { libVlc.release() }
+            )
         }
     }
 
