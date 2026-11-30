@@ -92,6 +92,14 @@ private fun MediaPlayer.safeResumePosition(): Long = runCatching {
     normalizeResumePosition(isSeekable, time)
 }.getOrDefault(0L)
 
+private fun savePlaybackPositionOnly(
+    preferences: android.content.SharedPreferences,
+    uriText: String,
+    positionMs: Long
+) {
+    savePlaybackPosition(preferences, uriText, positionMs)
+}
+
 private fun savePlaybackRecord(
     preferences: android.content.SharedPreferences,
     uriText: String,
@@ -832,8 +840,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             val now = SystemClock.elapsedRealtime()
             if (player.isPlaying && now - lastPositionSaveAt >= 2_000L) {
                 // Frequent checkpoints reduce lost progress if Android kills the process.
-                savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
-                lastPositionSaveAt = now
+                if (shouldWritePlaybackCheckpoint(now, lastPositionSaveAt)) {
+                    savePlaybackPositionOnly(playbackPrefs, uriText, player.safeResumePosition())
+                    lastPositionSaveAt = now
+                }
             }
             delay(250)
         }
