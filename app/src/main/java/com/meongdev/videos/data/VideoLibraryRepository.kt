@@ -2,6 +2,8 @@ package com.meongdev.videos.data
 
 import android.content.ContentResolver
 import android.content.ContentUris
+import android.content.ContentValues
+import android.content.IntentSender
 import android.content.Context
 import android.os.Build
 import android.provider.MediaStore
@@ -10,6 +12,30 @@ import kotlinx.coroutines.withContext
 
 class VideoLibraryRepository(context: Context) {
     private val resolver: ContentResolver = context.applicationContext.contentResolver
+
+
+    fun createDeleteRequest(video: VideoItem): IntentSender? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return MediaStore.createDeleteRequest(resolver, listOf(video.uri)).intentSender
+    }
+
+    fun createWriteRequest(video: VideoItem): IntentSender? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return MediaStore.createWriteRequest(resolver, listOf(video.uri)).intentSender
+    }
+
+    suspend fun deleteVideo(video: VideoItem): Boolean = withContext(Dispatchers.IO) {
+        resolver.delete(video.uri, null, null) > 0
+    }
+
+    suspend fun renameVideo(video: VideoItem, newName: String): Boolean = withContext(Dispatchers.IO) {
+        val safeName = newName.trim()
+        if (safeName.isBlank()) return@withContext false
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, safeName)
+        }
+        resolver.update(video.uri, values, null, null) > 0
+    }
 
     suspend fun loadVideos(): List<VideoItem> = withContext(Dispatchers.IO) {
         val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
