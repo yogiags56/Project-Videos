@@ -162,6 +162,7 @@ private fun validateVideoUri(context: Context, uri: Uri): String? {
 fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val uri = remember(uriText) { Uri.parse(uriText) }
+    val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", Context.MODE_PRIVATE) }
     val isHlsStream = remember(uriText) {
         uri.lastPathSegment?.substringBefore('?')?.endsWith(".m3u8", ignoreCase = true) == true
     }
@@ -186,7 +187,6 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var audioMenu by remember { mutableStateOf(false) }
     var subtitleMenu by remember { mutableStateOf(false) }
     var subtitleSettingsOpen by remember { mutableStateOf(false) }
-    val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", Context.MODE_PRIVATE) }
     var subtitleDelayMs by remember(uriText) { mutableStateOf(0L) }
     var subtitleDelayRestored by remember(uriText) { mutableStateOf(false) }
     var subtitleSelectionRestored by remember(uriText) { mutableStateOf(false) }
