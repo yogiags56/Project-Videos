@@ -354,14 +354,24 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
 
     LaunchedEffect(uriText, networkAvailable, playerError) {
         val isNetworkStream = uri.scheme.equals("http", true) || uri.scheme.equals("https", true)
-        val isNetworkPlaybackError = playerError?.startsWith("Streaming gagal.") == true
-        if (isNetworkStream && networkAvailable && isNetworkPlaybackError &&
-            automaticReconnectAttempts < 2
+        val errorInfo = if (playerError == null) null else classifyPlaybackError(
+            isNetworkStream = isNetworkStream,
+            hasValidatedNetwork = networkAvailable
+        )
+        if (errorInfo != null && shouldAutomaticallyRetryPlayback(
+                error = errorInfo,
+                attempts = automaticReconnectAttempts,
+                maxAttempts = 2
+            )
         ) {
             automaticReconnectPending = true
             delay(1_500)
-            if (networkAvailable && playerError?.startsWith("Streaming gagal.") == true &&
-                automaticReconnectAttempts < 2
+            val latestError = if (playerError == null) null else classifyPlaybackError(
+                isNetworkStream = isNetworkStream,
+                hasValidatedNetwork = networkAvailable
+            )
+            if (latestError != null && networkAvailable &&
+                shouldAutomaticallyRetryPlayback(latestError, automaticReconnectAttempts, 2)
             ) {
                 automaticReconnectAttempts += 1
                 automaticReconnectPending = false
@@ -558,11 +568,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             opening = false
                             buffering = false
                             bufferingPercent = 0f
-                            playerError = if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) {
-                                "Streaming gagal. Periksa koneksi internet, URL, atau ketersediaan server."
-                            } else {
-                                "Video tidak dapat diputar. File mungkin rusak atau codec tidak didukung."
-                            }
+                            val errorInfo = classifyPlaybackError(
+                                isNetworkStream = uri.scheme.equals("http", true) || uri.scheme.equals("https", true),
+                                hasValidatedNetwork = networkAvailable
+                            )
+                            playerError = errorInfo.message
                         }
                     }
                 }
