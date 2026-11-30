@@ -193,6 +193,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var externalSubtitleRestored by remember(uriText) { mutableStateOf(false) }
     var externalSubtitleMessage by remember { mutableStateOf<String?>(null) }
     var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
+    var audioTrackSelectionRestored by remember(uriText) { mutableStateOf(false) }
     var subtitleTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var gestureMessage by remember { mutableStateOf<String?>(null) }
     var fullscreen by remember { mutableStateOf(false) }
@@ -279,6 +280,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 subtitleSelectionRestored = false
                 subtitleDelayRestored = false
                 externalSubtitleRestored = false
+                audioTrackSelectionRestored = false
                 audioTracks = emptyList()
                 subtitleTracks = emptyList()
                 val retryMedia = Media(libVlc, uri)
@@ -591,6 +593,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             if (player.isPlaying || length > 0L) {
                 audioTracks = runCatching { player.audioTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
                 subtitleTracks = runCatching { player.spuTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
+            }
+            if (!audioTrackSelectionRestored && audioTracks.isNotEmpty()) {
+                val savedAudioTrackName = playbackPrefs.getString("audio_track_${uriText.hashCode()}", null)
+                if (!savedAudioTrackName.isNullOrBlank()) {
+                    audioTracks.firstOrNull { track ->
+                        track.id >= 0 && (track.name == savedAudioTrackName || track.id.toString() == savedAudioTrackName)
+                    }?.let { track ->
+                        runCatching { player.setAudioTrack(track.id) }
+                    }
+                }
+                audioTrackSelectionRestored = true
             }
             if (!externalSubtitleRestored && (player.isPlaying || length > 0L)) {
                 val savedExternalUri = playbackPrefs.getString("external_subtitle_uri_${uriText.hashCode()}", null)
@@ -960,7 +973,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             DropdownMenuItem(text = { Text("Audio track tidak tersedia") }, onClick = { audioMenu = false }, enabled = false)
                         } else {
                             audioTracks.filter { it.id >= 0 }.forEach { track ->
-                                DropdownMenuItem(text = { Text(track.name ?: "Audio ${track.id}") }, onClick = { player.setAudioTrack(track.id); audioMenu = false })
+                                DropdownMenuItem(
+                                    text = { Text(track.name ?: "Audio ${track.id}") },
+                                    onClick = {
+                                        player.setAudioTrack(track.id)
+                                        playbackPrefs.edit()
+                                            .putString("audio_track_${uriText.hashCode()}", track.name ?: track.id.toString())
+                                            .apply()
+                                        audioTrackSelectionRestored = true
+                                        audioMenu = false
+                                    }
+                                )
                             }
                         }
                     }
