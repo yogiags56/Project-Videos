@@ -10,6 +10,10 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
@@ -23,6 +27,7 @@ fun VideosRoot() {
         dark -> darkColorScheme()
         else -> lightColorScheme()
     }
+    var selectedVideo by remember { mutableStateOf<Pair<String, String>?>(null) }
     MaterialTheme(
         colorScheme = scheme,
         shapes = Shapes(
@@ -33,6 +38,17 @@ fun VideosRoot() {
             extraLarge = RoundedCornerShape(32.dp)
         )
     ) {
-        VideoLibraryScreen()
+        val current = selectedVideo
+        if (current == null) {
+            VideoLibraryScreen(onPlayVideo = { video ->
+                selectedVideo = video.uri.toString() to video.name
+            })
+        } else {
+            VideoPlayerScreen(
+                uriText = current.first,
+                title = current.second,
+                onBack = { selectedVideo = null }
+            )
+        }
     }
 }
