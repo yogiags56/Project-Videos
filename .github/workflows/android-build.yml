@@ -37,11 +37,20 @@ jobs:
       - name: Install Android SDK 36
         run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Generate Gradle wrapper
-        run: gradle wrapper --gradle-version 8.13 --distribution-type bin
-
       - name: Build debug APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt/3"
+            if gradle --no-daemon --stacktrace :app:assembleDebug; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "Build failed; waiting 30 seconds before retry (dependency repositories may be rate-limiting requests)."
+              sleep 30
+            fi
+          done
+          exit 1
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
