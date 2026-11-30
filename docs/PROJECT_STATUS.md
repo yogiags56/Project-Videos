@@ -373,3 +373,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Before declaring Phase 3.8 complete, validate: direct HTTP MP4, HTTPS MP4, HLS VOD, HLS live, server outage, Wi-Fi/mobile handover, captive portal, and retry exhaustion/manual retry.
 - For finite seekable media, confirm the resume position is restored after retry. For live/non-seekable media, confirm retry does not force a stale seek position.
 - Phase 3.8.6 is focused on live/HLS behavior and Phase 3.8.7 is the device/network validation gate. Do not mark either complete based on CI alone.
+
+
+## Phase 3.8.6 — HLS caching and seek-safe recovery foundation
+
+- Commit `28efe38f` detects URL paths ending in `.m3u8` (case-insensitive, query suffix excluded) and applies a more conservative HLS-oriented cache configuration: 3000 ms network caching and 5000 ms live caching. Other HTTP(S) sources retain 1500/3000 ms.
+- Retry position restoration now checks LibVLC `isSeekable` before capturing or restoring a timestamp. Non-seekable/live streams restart without forcing an old finite-media position.
+- This is a URL-extension heuristic, not a complete HLS manifest/protocol detector. HLS served from extensionless URLs and redirects still need validation; caching values require device testing and may need tuning.
+- CI for this implementation is pending. No claim of HLS VOD/live playback validation is made yet.
