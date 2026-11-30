@@ -330,3 +330,12 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Buffer state resets on playback, pause, end-of-stream, and playback error events.
 - The HTTP(S) foundation from `af45f631` passed CI: [workflow #46351983833](https://github.com/yogiags56/Project-Videos/actions/runs/46351983833). Documentation workflows for that milestone also passed.
 - The buffering UI commit still needs its own CI result and device tests on slow networks and live streams.
+
+
+## Phase 3.8.3 — Network availability awareness
+
+- Commit `89e406b8` adds a ConnectivityManager default-network callback for HTTP(S) playback sessions.
+- The player checks for INTERNET and VALIDATED capabilities and shows a non-blocking connection-lost banner while the stream screen is open.
+- The callback is unregistered when the player screen leaves composition. Local-file playback does not register the network monitor.
+- This detects system network availability only; it does not prove the remote media host is reachable and does not automatically reconnect or resume playback.
+- Validate on device by toggling Wi-Fi/mobile data and testing captive portals, network handover, and server-side outages. CI for this commit is pending.
