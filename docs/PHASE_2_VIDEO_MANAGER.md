@@ -28,3 +28,14 @@
 
 ## Validation
 The latest CI run is in progress. Do not declare build or device validation successful until the run completes and the app is tested on a physical/emulated device.
+
+
+## Phase 2.2 — File management (source implementation)
+- Added per-video overflow menu actions for Rename and Delete.
+- Added confirmation dialogs before destructive deletion.
+- Added rename dialog.
+- Added MediaStore write/delete consent requests on Android 11+ using `MediaStore.createWriteRequest` and `MediaStore.createDeleteRequest`.
+- On older Android versions, the app attempts the ContentResolver operation directly; permission failures must be surfaced and tested on the supported device matrix.
+- After a successful consent result, the library is reloaded.
+
+Validation status: source implementation committed; compilation and on-device behavior still require CI and device testing. Move/copy operations are not yet implemented.
