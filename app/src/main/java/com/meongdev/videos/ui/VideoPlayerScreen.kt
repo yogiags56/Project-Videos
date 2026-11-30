@@ -318,6 +318,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     DisposableEffect(lifecycleOwner, player, historyKey) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
+                Lifecycle.Event.ON_PAUSE -> {
+                    // Persist before the activity becomes fully backgrounded.
+                    // This narrows the recovery window if Android later kills the process.
+                    savePlaybackRecord(playbackPrefs, uriText, title, player.time.coerceAtLeast(0L))
+                }
                 Lifecycle.Event.ON_STOP -> {
                     val inPictureInPicture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                         activity?.isInPictureInPictureMode == true
@@ -391,8 +396,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             }
             if (!dragging) position = player.time.coerceAtLeast(0L).toFloat()
             val now = SystemClock.elapsedRealtime()
-            if (player.isPlaying && player.time > 0L && now - lastPositionSaveAt >= 5_000L) {
-                savePlaybackRecord(playbackPrefs, uriText, title, player.time)
+            if (player.isPlaying && now - lastPositionSaveAt >= 2_000L) {
+                // Frequent checkpoints reduce lost progress if Android kills the process.
+                savePlaybackRecord(playbackPrefs, uriText, title, player.time.coerceAtLeast(0L))
                 lastPositionSaveAt = now
             }
             delay(250)
@@ -555,7 +561,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 value = if (duration > 0f) position.coerceIn(0f, duration) else 0f,
                 onValueChange = { dragging = true; position = it },
                 onValueChangeFinished = {
-                    if (duration > 0f) player.time = position.toLong()
+                    if (duration > 0f) {
+                        player.time = position.toLong()
+                        savePlaybackRecord(playbackPrefs, uriText, title, position.toLong())
+                    }
                     dragging = false
                 },
                 valueRange = 0f..(duration.coerceAtLeast(1f))
@@ -566,7 +575,12 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(formatPlayerTime(position.toLong()), color = Color.White, style = MaterialTheme.typography.labelMedium)
-                IconButton(onClick = { if (player.isPlaying) player.pause() else if (requestPlaybackFocus()) player.play() }) {
+                IconButton(onClick = {
+                    if (player.isPlaying) {
+                        player.pause()
+                        savePlaybackRecord(playbackPrefs, uriText, title, player.time.coerceAtLeast(0L))
+                    } else if (requestPlaybackFocus()) player.play()
+                }) {
                     Icon(
                         if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (playing) "Jeda" else "Putar",
