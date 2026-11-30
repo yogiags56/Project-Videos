@@ -2,6 +2,10 @@ package com.meongdev.videos.ui
 
 import android.net.Uri
 import android.app.Activity
+import android.app.PictureInPictureParams
+import android.content.pm.ActivityInfo
+import android.os.Build
+import android.util.Rational
 import android.content.Context
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
@@ -16,10 +20,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Subtitles
@@ -43,6 +53,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
@@ -70,6 +83,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var subtitleTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var gestureMessage by remember { mutableStateOf<String?>(null) }
+    var fullscreen by remember { mutableStateOf(false) }
+    var aspectMenu by remember { mutableStateOf(false) }
+    var orientationMenu by remember { mutableStateOf(false) }
+    var aspectRatio by remember { mutableStateOf<Float?>(null) }
+    val activity = remember(context) { context.findActivity() }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { subtitleUri ->
         if (subtitleUri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(subtitleUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -77,9 +95,30 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(player) {
+    DisposableEffect(fullscreen, activity) {
+        val window = activity?.window
+        if (window != null) {
+            val controller = WindowInsetsControllerCompat(window, window.decorView)
+            if (fullscreen) {
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+                WindowCompat.setDecorFitsSystemWindows(window, true)
+            }
+        }
         onDispose {
+            if (window != null) {
+                WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+                WindowCompat.setDecorFitsSystemWindows(window, true)
+            }
+        }
+    }
+
+    DisposableEffect(player) {        onDispose {
             runCatching { player.stop() }
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             runCatching { player.detachViews() }
             runCatching { player.release() }
             runCatching { libVlc.release() }
@@ -106,7 +145,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().background(Color.Black),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
+        if (!fullscreen) Row(
             modifier = Modifier.fillMaxWidth().background(Color(0xCC101010)),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -116,9 +155,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             Text(title, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
         }
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = if (aspectRatio == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(aspectRatio!!),
                 factory = { viewContext ->
                     VLCVideoLayout(viewContext).also { layout ->
                         player.attachViews(layout, null, false, false)
@@ -184,7 +223,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             }
         }
 
-        Column(
+        if (!fullscreen) Column(
             modifier = Modifier.fillMaxWidth().background(Color(0xCC101010)).padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Slider(
@@ -237,6 +276,32 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         }
                         DropdownMenuItem(text = { Text("Muat file subtitle…") }, onClick = { subtitleMenu = false; subtitlePicker.launch(arrayOf("application/x-subrip", "text/*", "application/octet-stream")) })
                     }
+                }
+                Box {
+                    IconButton(onClick = { aspectMenu = true }) { Icon(Icons.Rounded.AspectRatio, contentDescription = "Rasio aspek", tint = Color.White) }
+                    DropdownMenu(expanded = aspectMenu, onDismissRequest = { aspectMenu = false }) {
+                        listOf("Otomatis" to null, "16:9" to (16f / 9f), "4:3" to (4f / 3f), "1:1" to 1f, "21:9" to (21f / 9f), "9:16" to (9f / 16f)).forEach { (label, ratio) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { aspectRatio = ratio; aspectMenu = false })
+                        }
+                    }
+                }
+                Box {
+                    IconButton(onClick = { orientationMenu = true }) { Icon(Icons.Rounded.ScreenRotation, contentDescription = "Orientasi layar", tint = Color.White) }
+                    DropdownMenu(expanded = orientationMenu, onDismissRequest = { orientationMenu = false }) {
+                        listOf("Ikuti sensor" to ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, "Potret" to ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, "Lanskap" to ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, "Sensor penuh" to ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR).forEach { (label, orientation) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { activity?.requestedOrientation = orientation; orientationMenu = false })
+                        }
+                    }
+                }
+                IconButton(onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activity != null) {
+                        activity.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
+                    }
+                }, enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = "Picture-in-Picture", tint = Color.White)
+                }
+                IconButton(onClick = { fullscreen = !fullscreen }) {
+                    Icon(if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, contentDescription = if (fullscreen) "Keluar fullscreen" else "Fullscreen", tint = Color.White)
                 }
                 Box {
                     IconButton(onClick = { speedMenu = true }) { Icon(Icons.Rounded.Speed, contentDescription = "Kecepatan", tint = Color.White) }
