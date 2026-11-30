@@ -154,6 +154,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var subtitleDelayMs by remember(uriText) { mutableStateOf(0L) }
     var subtitleDelayRestored by remember(uriText) { mutableStateOf(false) }
     var subtitleSelectionRestored by remember(uriText) { mutableStateOf(false) }
+    var externalSubtitleRestored by remember(uriText) { mutableStateOf(false) }
+    var externalSubtitleMessage by remember { mutableStateOf<String?>(null) }
     var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var subtitleTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var gestureMessage by remember { mutableStateOf<String?>(null) }
@@ -236,8 +238,33 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { subtitleUri ->
         if (subtitleUri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(subtitleUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            runCatching { player.addSlave(IMedia.Slave.Type.Subtitle, subtitleUri, true) }
+            val persisted = runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    subtitleUri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                true
+            }.getOrDefault(false)
+            val added = runCatching {
+                player.addSlave(IMedia.Slave.Type.Subtitle, subtitleUri, true)
+            }.getOrDefault(false)
+            if (added) {
+                playbackPrefs.edit()
+                    .putString("external_subtitle_uri_${uriText.hashCode()}", subtitleUri.toString())
+                    .apply()
+                externalSubtitleRestored = true
+                externalSubtitleMessage = null
+            } else {
+                externalSubtitleMessage = "Subtitle tidak dapat dimuat. Pastikan format file didukung."
+                if (!persisted) {
+                    runCatching {
+                        context.contentResolver.releasePersistableUriPermission(
+                            subtitleUri,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -405,6 +432,21 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             if (player.isPlaying || length > 0L) {
                 audioTracks = runCatching { player.audioTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
                 subtitleTracks = runCatching { player.spuTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
+            }
+            if (!externalSubtitleRestored && (player.isPlaying || length > 0L)) {
+                val savedExternalUri = playbackPrefs.getString("external_subtitle_uri_${uriText.hashCode()}", null)
+                if (!savedExternalUri.isNullOrBlank()) {
+                    val savedUri = runCatching { Uri.parse(savedExternalUri) }.getOrNull()
+                    if (savedUri != null) {
+                        val restored = runCatching {
+                            player.addSlave(IMedia.Slave.Type.Subtitle, savedUri, true)
+                        }.getOrDefault(false)
+                        if (!restored) {
+                            externalSubtitleMessage = "Subtitle eksternal tersimpan tetapi tidak dapat dipulihkan."
+                        }
+                    }
+                }
+                externalSubtitleRestored = true
             }
             if (!subtitleSelectionRestored && subtitleTracks.isNotEmpty()) {
                 val savedTrackName = playbackPrefs.getString("subtitle_track_${uriText.hashCode()}", null)
