@@ -1,6 +1,9 @@
 package com.meongdev.videos.ui
 
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
@@ -165,6 +168,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var opening by remember { mutableStateOf(true) }
     var buffering by remember { mutableStateOf(false) }
     var bufferingPercent by remember { mutableStateOf(0f) }
+    var networkAvailable by remember(uriText) { mutableStateOf(true) }
     var playerError by remember { mutableStateOf<String?>(null) }
     var duration by remember { mutableStateOf(0f) }
     var position by remember { mutableStateOf(0f) }
@@ -336,6 +340,39 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         )
         onDispose {
             runCatching { context.unregisterReceiver(noisyReceiver) }
+        }
+    }
+
+    DisposableEffect(context, uriText) {
+        val isNetworkStream = uri.scheme.equals("http", true) || uri.scheme.equals("https", true)
+        if (!isNetworkStream) {
+            onDispose { }
+        } else {
+            val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            fun hasValidatedInternet(): Boolean {
+                val activeNetwork = connectivityManager.activeNetwork ?: return false
+                val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
+                return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
+            networkAvailable = runCatching { hasValidatedInternet() }.getOrDefault(false)
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    // onAvailable only means a network exists; validation follows in onCapabilitiesChanged.
+                }
+                override fun onLost(network: Network) {
+                    networkAvailable = runCatching { hasValidatedInternet() }.getOrDefault(false)
+                }
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                    val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    networkAvailable = validated || runCatching { hasValidatedInternet() }.getOrDefault(false)
+                }
+            }
+            runCatching { connectivityManager.registerDefaultNetworkCallback(callback) }
+            onDispose {
+                runCatching { connectivityManager.unregisterNetworkCallback(callback) }
+            }
         }
     }
 
@@ -690,6 +727,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
+            }
+            if ((uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) && !networkAvailable) {
+                Text(
+                    "Koneksi internet terputus. Pemutaran streaming mungkin berhenti.",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .background(Color(0xCC8A2D20))
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                )
             }
             if (playerError != null) {
                 Text(
