@@ -251,3 +251,13 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Delay adjustments remain bounded between -10,000 ms and +10,000 ms in 250 ms steps; reset is persisted as zero.
 - CI workflow [#46348676323](https://github.com/yogiags56/Project-Videos/actions/runs/46348676323) was running when this note was added.
 - Validate with external SRT and embedded subtitle tracks on a device; confirm delay persists after leaving and reopening the same video, and remains independent between two videos.
+
+
+## Phase 3.7.2 — Persistent subtitle appearance controls
+
+- Commit `2b924512` adds per-video subtitle appearance preferences: font size (16–48), text color presets, and background opacity (0–255).
+- VLC media options are applied when the media is loaded; the settings screen notes that appearance changes take effect after reloading the video.
+- Commit `f92ad868` corrects the yellow and cyan RGB preset mapping.
+- Preferences are stored in app-private SharedPreferences using a per-video key. The existing subtitle delay preference remains independent.
+- CI workflow [#46349017161](https://github.com/yogiags56/Project-Videos/actions/runs/46349017161) was running when this note was added.
+- Verify option support and visual output with embedded and external subtitle files on supported Android devices. Subtitle position customization is not implemented in this increment.
