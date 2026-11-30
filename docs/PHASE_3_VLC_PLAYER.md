@@ -92,3 +92,11 @@
 - Source commit: `621750ea`.
 - CI workflow [#46343961462](https://github.com/yogiags56/Project-Videos/actions/runs/46343961462) was running when this note was written.
 - This is an initial UI-level fallback, not a complete LibVLC error-event integration. Codec-specific errors and device playback still need testing.
+
+
+## Phase 3.6.1 — Player readiness polling correction
+- Initial reliability commit `621750ea` passed CI (workflow [#46343961462](https://github.com/yogiags56/Project-Videos/actions/runs/46343961462)).
+- Follow-up review found the polling loop slept for five seconds, so a 40-iteration open timeout could take roughly 200 seconds instead of the intended ~10 seconds.
+- Commit `7208cadb` changes readiness polling to 250 ms and throttles SharedPreferences progress writes independently to once every five seconds using monotonic elapsed realtime.
+- CI workflow [#46344286566](https://github.com/yogiags56/Project-Videos/actions/runs/46344286566) is pending.
+- Native LibVLC error-event handling, buffering-specific states, and device playback tests remain future work.
