@@ -100,3 +100,13 @@
 - Commit `7208cadb` changes readiness polling to 250 ms and throttles SharedPreferences progress writes independently to once every five seconds using monotonic elapsed realtime.
 - CI workflow [#46344286566](https://github.com/yogiags56/Project-Videos/actions/runs/46344286566) is pending.
 - Native LibVLC error-event handling, buffering-specific states, and device playback tests remain future work.
+
+
+## Phase 3.6.2 — Background lifecycle handling
+
+- Commit `a50a3cbe` adds a LifecycleEventObserver to the player screen.
+- On app background (ON_STOP), playback position and last-video metadata are saved; active playback is paused to avoid unintended background playback.
+- On return (ON_START), playback resumes only if it had been playing before backgrounding.
+- When Android PiP is active, the observer avoids pausing playback.
+- CI workflow [#46344621807](https://github.com/yogiags56/Project-Videos/actions/runs/46344621807) was queued at documentation time.
+- Physical-device tests are required for Home/Recents, screen lock, PiP entry/exit, and process recreation.
