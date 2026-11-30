@@ -380,12 +380,14 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             } finally {
                                 media.release()
                             }
-                            if (requestPlaybackFocus()) player.play() else {
+                            if (requestPlaybackFocus()) {
+                                player.play()
+                                opening = true
+                                playerError = null
+                            } else {
                                 opening = false
                                 playerError = "Audio sedang digunakan aplikasi lain. Coba putar kembali."
                             }
-                            opening = true
-                            playerError = null
                         }.onFailure { error ->
                             opening = false
                             playerError = error.localizedMessage ?: "Tidak dapat membuka video."
