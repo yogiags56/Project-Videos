@@ -150,7 +150,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var audioMenu by remember { mutableStateOf(false) }
     var subtitleMenu by remember { mutableStateOf(false) }
     var subtitleSettingsOpen by remember { mutableStateOf(false) }
-    var subtitleDelayMs by remember { mutableStateOf(0L) }
+    var subtitleDelayMs by remember(uriText) { mutableStateOf(0L) }
+    var subtitleDelayRestored by remember(uriText) { mutableStateOf(false) }
     var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var subtitleTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var gestureMessage by remember { mutableStateOf<String?>(null) }
@@ -394,6 +395,13 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 audioTracks = runCatching { player.audioTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
                 subtitleTracks = runCatching { player.spuTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
             }
+            if (length > 0L && !subtitleDelayRestored) {
+                val savedSubtitleDelay = playbackPrefs.getLong("subtitle_delay_${uriText.hashCode()}", 0L)
+                    .coerceIn(-10_000L, 10_000L)
+                subtitleDelayMs = savedSubtitleDelay
+                runCatching { player.setSpuDelay(savedSubtitleDelay * 1_000L) }
+                subtitleDelayRestored = true
+            }
             if (!dragging) position = player.time.coerceAtLeast(0L).toFloat()
             val now = SystemClock.elapsedRealtime()
             if (player.isPlaying && now - lastPositionSaveAt >= 2_000L) {
@@ -419,14 +427,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     ) {
                         TextButton(onClick = {
                             subtitleDelayMs = (subtitleDelayMs - 250L).coerceAtLeast(-10_000L)
+                            playbackPrefs.edit().putLong("subtitle_delay_${uriText.hashCode()}", subtitleDelayMs).apply()
                             runCatching { player.setSpuDelay(subtitleDelayMs * 1_000L) }
                         }) { Text("−250 ms") }
                         TextButton(onClick = {
                             subtitleDelayMs = 0L
+                            playbackPrefs.edit().putLong("subtitle_delay_${uriText.hashCode()}", 0L).apply()
                             runCatching { player.setSpuDelay(0L) }
                         }) { Text("Reset") }
                         TextButton(onClick = {
                             subtitleDelayMs = (subtitleDelayMs + 250L).coerceAtMost(10_000L)
+                            playbackPrefs.edit().putLong("subtitle_delay_${uriText.hashCode()}", subtitleDelayMs).apply()
                             runCatching { player.setSpuDelay(subtitleDelayMs * 1_000L) }
                         }) { Text("+250 ms") }
                     }
