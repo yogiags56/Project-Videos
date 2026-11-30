@@ -162,6 +162,9 @@ private fun validateVideoUri(context: Context, uri: Uri): String? {
 fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val uri = remember(uriText) { Uri.parse(uriText) }
+    val isHlsStream = remember(uriText) {
+        uri.lastPathSegment?.substringBefore('?')?.endsWith(".m3u8", ignoreCase = true) == true
+    }
     val libVlc = remember { LibVLC(context, arrayListOf("--no-drop-late-frames", "--no-skip-frames")) }
     val player = remember(libVlc) { MediaPlayer(libVlc) }
     var playing by remember { mutableStateOf(false) }
@@ -264,7 +267,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             playerError = "Belum ada koneksi internet yang tervalidasi. Periksa jaringan lalu coba lagi."
         } else {
             val resumePosition = player.time.coerceAtLeast(0L)
-                .takeIf { duration > 0f && it < duration.toLong() - 10_000L } ?: 0L
+                .takeIf { player.isSeekable && duration > 0f && it < duration.toLong() - 10_000L } ?: 0L
             opening = true
             buffering = false
             bufferingPercent = 0f
@@ -273,8 +276,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 player.stop()
                 val retryMedia = Media(libVlc, uri)
                 try {
-                    retryMedia.addOption(":network-caching=1500")
-                    retryMedia.addOption(":live-caching=3000")
+                    retryMedia.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
+                    retryMedia.addOption(if (isHlsStream) ":live-caching=5000" else ":live-caching=3000")
                     player.media = retryMedia
                 } finally {
                     retryMedia.release()
@@ -288,7 +291,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         uiScope.launch {
                             repeat(20) {
                                 delay(250)
-                                if (player.length > 0L) {
+                                if (player.isSeekable && player.length > 0L) {
                                     player.time = resumePosition.coerceAtMost(player.length - 1L)
                                     return@launch
                                 }
@@ -761,8 +764,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                 if (uri.scheme.equals("http", ignoreCase = true) ||
                                     uri.scheme.equals("https", ignoreCase = true)
                                 ) {
-                                    media.addOption(":network-caching=1500")
-                                    media.addOption(":live-caching=3000")
+                                    media.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
+                                    media.addOption(if (isHlsStream) ":live-caching=5000" else ":live-caching=3000")
                                 }
                                 media.addOption(":freetype-rel-fontsize=${subtitleFontSize}")
                                 media.addOption(":freetype-color=${subtitleColor}")
