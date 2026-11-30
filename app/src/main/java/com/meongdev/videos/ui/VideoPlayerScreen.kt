@@ -190,6 +190,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var networkAvailable by remember(uriText) { mutableStateOf(true) }
     var automaticReconnectAttempts by remember(uriText) { mutableStateOf(0) }
     var automaticReconnectPending by remember(uriText) { mutableStateOf(false) }
+    var retryGeneration by remember(uriText) { mutableStateOf(0) }
     var playerError by remember { mutableStateOf<String?>(null) }
     var duration by remember { mutableStateOf(0f) }
     var canSeek by remember(uriText) { mutableStateOf(false) }
@@ -298,6 +299,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             buffering = false
             bufferingPercent = 0f
             playerError = null
+            retryGeneration += 1
+            automaticReconnectPending = false
+            playerError = null
             runCatching {
                 playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.STOPPED)
                 player.stop()
@@ -354,7 +358,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(uriText, networkAvailable, playerError) {
+    // A generation token invalidates delayed retries when URI, network, playback, or error state changes.
+    LaunchedEffect(uriText, networkAvailable, playerError, playing, playerState) {
+        retryGeneration += 1
+        val requestGeneration = retryGeneration
         val isNetworkStream = uri.scheme.equals("http", true) || uri.scheme.equals("https", true)
         val errorInfo = if (playerError == null) null else classifyPlaybackError(
             isNetworkStream = isNetworkStream,
@@ -368,11 +375,21 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         ) {
             automaticReconnectPending = true
             delay(1_500)
+            val requestIsCurrent = isRetryRequestCurrent(
+                requestGeneration = requestGeneration,
+                currentGeneration = retryGeneration,
+                isNetworkStream = isNetworkStream,
+                networkAvailable = networkAvailable,
+                hasPlaybackError = playerError != null && !playing &&
+                    playerState != PlayerPlaybackState.STOPPED &&
+                    playerState != PlayerPlaybackState.RELEASED,
+                playerReleased = nativeReleaseGate.get()
+            )
             val latestError = if (playerError == null) null else classifyPlaybackError(
                 isNetworkStream = isNetworkStream,
                 hasValidatedNetwork = networkAvailable
             )
-            if (latestError != null && networkAvailable &&
+            if (requestIsCurrent && latestError != null &&
                 shouldAutomaticallyRetryPlayback(latestError, automaticReconnectAttempts, 2)
             ) {
                 automaticReconnectAttempts += 1
@@ -627,6 +644,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         onDispose {
             // Only one disposal path may release this native player pair.
             if (claimNativeResourceRelease(nativeReleaseGate)) {
+                retryGeneration += 1
+                automaticReconnectPending = false
                 playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.RELEASED)
                 runCleanupActions(
                     { reconnectSeekJob?.cancel(); reconnectSeekJob = null },
