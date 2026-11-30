@@ -93,12 +93,18 @@ private fun MediaPlayer.safeResumePosition(): Long = runCatching {
     normalizeResumePosition(isSeekable, time)
 }.getOrDefault(0L)
 
+private object PlaybackPersistenceLock {
+    val monitor = Any()
+}
+
 private fun savePlaybackPositionOnly(
     preferences: android.content.SharedPreferences,
     uriText: String,
     positionMs: Long
 ) {
-    savePlaybackPosition(preferences, uriText, positionMs)
+    synchronized(PlaybackPersistenceLock.monitor) {
+        savePlaybackPosition(preferences, uriText, positionMs)
+    }
 }
 
 private fun savePlaybackRecord(
@@ -107,28 +113,26 @@ private fun savePlaybackRecord(
     title: String,
     positionMs: Long
 ) {
-    val canonicalKey = playbackPositionKey(uriText)
-    val legacyKey = legacyPlaybackPositionKey(uriText)
-    val previous = runCatching {
-        org.json.JSONArray(preferences.getString("recent_video_uris", "[]"))
-    }.getOrDefault(org.json.JSONArray())
-    val ordered = buildList {
-        for (index in 0 until previous.length()) {
-            val value = previous.optString(index)
-            if (value.isNotBlank() && value != uriText) add(value)
+    synchronized(PlaybackPersistenceLock.monitor) {
+        val canonicalKey = playbackPositionKey(uriText)
+        val legacyKey = legacyPlaybackPositionKey(uriText)
+        val previous = runCatching {
+            org.json.JSONArray(preferences.getString("recent_video_uris", "[]"))
+        }.getOrDefault(org.json.JSONArray())
+        val existing = buildList {
+            for (index in 0 until previous.length()) add(previous.optString(index))
         }
+        val recent = org.json.JSONArray(
+            mergeRecentPlaybackUris(existing, uriText, limit = 20)
+        )
+        preferences.edit()
+            .putLong(canonicalKey, positionMs.coerceAtLeast(0L))
+            .remove(legacyKey)
+            .putString("last_video_uri", uriText)
+            .putString("last_video_title", title)
+            .putString("recent_video_uris", recent.toString())
+            .apply()
     }
-    val recent = org.json.JSONArray().apply {
-        put(uriText)
-        ordered.take(19).forEach { put(it) }
-    }
-    preferences.edit()
-        .putLong(canonicalKey, positionMs.coerceAtLeast(0L))
-        .remove(legacyKey)
-        .putString("last_video_uri", uriText)
-        .putString("last_video_title", title)
-        .putString("recent_video_uris", recent.toString())
-        .apply()
 }
 
 private fun releasePersistedSubtitlePermission(context: Context, uri: Uri) {
