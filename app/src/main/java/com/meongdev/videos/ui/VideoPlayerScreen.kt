@@ -108,6 +108,30 @@ private fun savePlaybackRecord(
         .apply()
 }
 
+private fun validateVideoUri(context: Context, uri: Uri): String? {
+    if (uri.toString().isBlank()) return "Lokasi video kosong."
+    return when (uri.scheme?.lowercase()) {
+        "content" -> runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { }
+                ?: throw IllegalStateException("Penyedia file tidak memberikan akses.")
+            null
+        }.getOrElse { error ->
+            when (error) {
+                is SecurityException -> "Izin akses video sudah tidak tersedia. Pilih kembali video dari penyimpanan."
+                else -> "Video tidak ditemukan atau tidak dapat diakses."
+            }
+        }
+        "file" -> {
+            val path = uri.path
+            if (path.isNullOrBlank() || !java.io.File(path).isFile || !java.io.File(path).canRead()) {
+                "File video sudah dipindahkan, dihapus, atau tidak dapat dibaca."
+            } else null
+        }
+        "http", "https" -> null
+        else -> "Sumber video tidak didukung. Pilih file lokal atau tautan HTTP(S)."
+    }
+}
+
 @Composable
 fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -430,6 +454,12 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 factory = { viewContext ->
                     VLCVideoLayout(viewContext).also { layout ->
                         runCatching {
+                            val uriProblem = validateVideoUri(viewContext, uri)
+                            if (uriProblem != null) {
+                                opening = false
+                                playerError = uriProblem
+                                return@also
+                            }
                             player.attachViews(layout, null, false, false)
                             val media = Media(libVlc, uri)
                             try {
