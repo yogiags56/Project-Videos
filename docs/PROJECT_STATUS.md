@@ -184,3 +184,5 @@ The project owner confirmed the first debug APK installs and runs normally on th
 
 - Phase 3.9.16: added a per-native-player-pair one-shot release gate using `AtomicBoolean.compareAndSet`; teardown now claims ownership before checkpoint/stop/detach/release actions, preventing duplicate cleanup execution for the same MediaPlayer/LibVLC pair. Added three JUnit tests for first claim, repeated claims, and already-claimed gates. Commits: `5c8eabcc`, `89e84e2e`, `b0394d5d`.
 - CI and device validation for repeated navigation, rapid URI switching, configuration changes, PiP exit, and native allocation/release behavior remain pending.
+- Phase 3.9.17: added retry-generation validation and six unit tests. Delayed reconnect requests are now rejected when the URI/state generation changes, media is local, validated network disappears, the error is cleared, playback resumes, or the native player has been released. Stop and teardown invalidate pending retries. Commits: `a33c3509`, `3b2dbc8e`, `10a8fcd4`.
+- CI and physical-device validation for repeated failures, rapid URI switching, Stop during retry delay, and network handover remain pending.
