@@ -95,3 +95,11 @@ Commits: `c67eef26`, `ba4916ea`, `d2fb5245`.
 Added pure lifecycle decisions for ON_STOP and ON_START. Normal backgrounding pauses only active playback and records a resume request; PiP playback is not paused. On foreground return, resume intent is cleared only after audio focus is granted and playback is allowed to resume. If focus is denied, the resume request remains pending. Six JUnit tests cover these decision branches.
 
 Source/test commits: `2afd3817`, `bfcca4e8`, `0be1464b`.
+
+## Phase 3.9.11 — reconnect seek coroutine cancellation
+
+The delayed resume-position seek started after a successful streaming retry is now retained as a Job tied to the current `uriText`. Starting another retry cancels and clears the previous seek job before touching the player. Player disposal cancels the pending seek job before checkpointing and releasing native resources. The coroutine also checks its active state before accessing seekability/length/time.
+
+Source commit: `a6f29680`.
+
+Validation: CI workflow triggered by this commit; await unit-test and APK-build result. This is coroutine ownership hardening; physical-device network-loss/retry/close behavior still requires device testing.
