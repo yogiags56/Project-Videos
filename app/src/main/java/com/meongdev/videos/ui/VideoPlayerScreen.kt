@@ -144,7 +144,13 @@ private fun validateVideoUri(context: Context, uri: Uri): String? {
                 "File video sudah dipindahkan, dihapus, atau tidak dapat dibaca."
             } else null
         }
-        "http", "https" -> null
+        "http", "https" -> {
+            if (uri.host.isNullOrBlank()) {
+                "Alamat streaming tidak valid. Pastikan URL memiliki nama host, misalnya https://example.com/video.mp4."
+            } else if (uri.userInfo != null) {
+                "URL dengan kredensial yang tertanam tidak didukung. Gunakan alamat streaming tanpa username atau password."
+            } else null
+        }
         else -> "Sumber video tidak didukung. Pilih file lokal atau tautan HTTP(S)."
     }
 }
@@ -362,7 +368,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         MediaPlayer.Event.EncounteredError -> {
                             opening = false
                             buffering = false
-                            playerError = "Video tidak dapat diputar. File mungkin rusak atau codec tidak didukung."
+                            playerError = if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) {
+                                "Streaming gagal. Periksa koneksi internet, URL, atau ketersediaan server."
+                            } else {
+                                "Video tidak dapat diputar. File mungkin rusak atau codec tidak didukung."
+                            }
                         }
                     }
                 }
@@ -625,6 +635,14 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             player.attachViews(layout, null, false, false)
                             val media = Media(libVlc, uri)
                             try {
+                                // Give network streams a larger buffer than local files.
+                                // LibVLC interprets these values in milliseconds.
+                                if (uri.scheme.equals("http", ignoreCase = true) ||
+                                    uri.scheme.equals("https", ignoreCase = true)
+                                ) {
+                                    media.addOption(":network-caching=1500")
+                                    media.addOption(":live-caching=3000")
+                                }
                                 media.addOption(":freetype-rel-fontsize=${subtitleFontSize}")
                                 media.addOption(":freetype-color=${subtitleColor}")
                                 media.addOption(":freetype-background-opacity=${subtitleBackgroundOpacity}")
