@@ -175,3 +175,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - PiP mode is excluded from automatic pause handling.
 - CI workflow [#46344621807](https://github.com/yogiags56/Project-Videos/actions/runs/46344621807) is pending.
 - Device validation remains required.
+
+
+## Phase 3.6.3 — Native LibVLC playback events
+
+- Commit `9cc772ac` adds native LibVLC event handling for opening, buffering, playing, pause, end-of-stream, and encountered-error states.
+- CI workflow [#46344950235](https://github.com/yogiags56/Project-Videos/actions/runs/46344950235) is pending.
+- Previous background lifecycle commit `a50a3cbe` passed workflow [#46344621807](https://github.com/yogiags56/Project-Videos/actions/runs/46344621807).
+- Device validation remains required.
