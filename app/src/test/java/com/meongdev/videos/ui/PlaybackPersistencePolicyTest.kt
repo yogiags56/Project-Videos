@@ -15,7 +15,7 @@ class PlaybackPersistencePolicyTest {
     }
 
     @Test fun canonicalKeyContainsFullSha256Digest() {
-        assertEquals(81, playbackPositionKey("https://example.test/video.mp4").length)
+        assertEquals(80, playbackPositionKey("https://example.test/video.mp4").length)
         assertTrue(playbackPositionKey("https://example.test/video.mp4").startsWith("position_sha256_"))
     }
 
