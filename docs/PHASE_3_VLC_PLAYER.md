@@ -21,3 +21,11 @@
 - Source commits: `9d2012a7`, `14448431`, `259e4214`, `990c3177`.
 - CI compilation is pending for this first player integration.
 - A successful APK build does not establish successful playback; physical-device tests are required.
+
+
+## Phase 3.1 — Embedded track selection
+- Added an audio-track menu populated from LibVLC `audioTracks`.
+- Added an embedded subtitle-track menu populated from LibVLC `spuTracks`.
+- Added explicit subtitle disable action via `setSpuTrack(-1)`.
+- Kept external subtitle file picker in the same subtitle menu.
+- CI validation pending; track enumeration and switching require playback-device tests on files containing multiple tracks.
