@@ -4,6 +4,7 @@ import android.net.Uri
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import java.util.concurrent.atomic.AtomicBoolean
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
@@ -461,35 +462,50 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(context, uriText) {
+    DisposableEffect(context.applicationContext, uriText) {
         val isNetworkStream = uri.scheme.equals("http", true) || uri.scheme.equals("https", true)
         if (!isNetworkStream) {
             onDispose { }
         } else {
-            val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val connectivityManager = context.applicationContext
+                .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val subscriptionActive = AtomicBoolean(true)
+            fun acceptsCallback(): Boolean =
+                shouldApplyNetworkCallback(subscriptionActive.get(), isNetworkStream)
             fun hasValidatedInternet(): Boolean {
                 val activeNetwork = connectivityManager.activeNetwork ?: return false
                 val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
-                return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                return isValidatedInternet(
+                    hasInternetCapability = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                    hasValidatedCapability = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                )
             }
             networkAvailable = runCatching { hasValidatedInternet() }.getOrDefault(false)
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    // onAvailable only means a network exists; validation follows in onCapabilitiesChanged.
+                    // Wait for validated capabilities; mere network availability is insufficient.
                 }
                 override fun onLost(network: Network) {
-                    networkAvailable = runCatching { hasValidatedInternet() }.getOrDefault(false)
+                    if (acceptsCallback()) {
+                        networkAvailable = runCatching { hasValidatedInternet() }.getOrDefault(false)
+                    }
                 }
                 override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                    val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    if (!acceptsCallback()) return
+                    val validated = isValidatedInternet(
+                        hasInternetCapability = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                        hasValidatedCapability = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    )
                     networkAvailable = validated || runCatching { hasValidatedInternet() }.getOrDefault(false)
                 }
             }
-            runCatching { connectivityManager.registerDefaultNetworkCallback(callback) }
+            val registered = runCatching {
+                connectivityManager.registerDefaultNetworkCallback(callback)
+            }.isSuccess
             onDispose {
-                runCatching { connectivityManager.unregisterNetworkCallback(callback) }
+                // Flip the guard before unregistering: an already queued callback becomes harmless.
+                subscriptionActive.set(false)
+                if (registered) runCatching { connectivityManager.unregisterNetworkCallback(callback) }
             }
         }
     }
