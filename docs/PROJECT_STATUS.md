@@ -166,4 +166,7 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Reviewed `VideoPlayerScreen.kt` and bound LibVLC/MediaPlayer creation to `uriText`, preventing a reused composable from retaining a native player released for a previous URI.
 - Hardened teardown so checkpoint persistence, listener removal, orientation reset, stop, view detachment, and native releases are isolated from one another.
 - Commits: `de833265`, `2055beb5`; audit notes: `5682f15a`.
+- Added pure `runCleanupActions` policy and wired it into the player teardown so every cleanup step is attempted in order even when a prior step throws.
+- Added three JUnit regression tests: cleanup continues after an exception, cleanup preserves action order, and empty cleanup is safe.
+- Commits: `c67eef26`, `ba4916ea`, `d2fb5245`.
 - CI and device lifecycle validation are pending; no native leak-free claim is made.
