@@ -109,6 +109,22 @@ private fun savePlaybackRecord(
         .apply()
 }
 
+private fun releasePersistedSubtitlePermission(context: Context, uri: Uri) {
+    val hasPersistedReadGrant = runCatching {
+        context.contentResolver.persistedUriPermissions.any { permission ->
+            permission.uri == uri && permission.isReadPermission
+        }
+    }.getOrDefault(false)
+    if (hasPersistedReadGrant) {
+        runCatching {
+            context.contentResolver.releasePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+    }
+}
+
 private fun validateVideoUri(context: Context, uri: Uri): String? {
     if (uri.toString().isBlank()) return "Lokasi video kosong."
     return when (uri.scheme?.lowercase()) {
@@ -264,14 +280,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 externalSubtitleRestored = true
             } else {
                 externalSubtitleMessage = "Subtitle tidak dapat dimuat. Pastikan format file didukung."
-                if (!persisted) {
-                    runCatching {
-                        context.contentResolver.releasePersistableUriPermission(
-                            subtitleUri,
-                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        )
-                    }
-                }
+                // Do not retain a document permission when LibVLC rejected the subtitle.
+                releasePersistedSubtitlePermission(context, subtitleUri)
             }
         }
     }
@@ -450,7 +460,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             player.addSlave(IMedia.Slave.Type.Subtitle, savedUri, true)
                         }.getOrDefault(false)
                         if (!restored) {
-                            externalSubtitleMessage = "Subtitle eksternal tersimpan tetapi tidak dapat dipulihkan."
+                            playbackPrefs.edit().remove("external_subtitle_uri_${uriText.hashCode()}").apply()
+                            releasePersistedSubtitlePermission(context, savedUri)
+                            externalSubtitleMessage = "Subtitle eksternal tidak dapat dipulihkan. Pilih ulang file subtitle."
                         }
                     }
                 }
@@ -805,6 +817,19 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                 "application/octet-stream"    // providers with generic MIME metadata
                             )
                         ) })
+                        playbackPrefs.getString("external_subtitle_uri_${uriText.hashCode()}", null)?.let { savedUriText ->
+                            DropdownMenuItem(
+                                text = { Text("Hapus subtitle eksternal tersimpan") },
+                                onClick = {
+                                    val savedUri = runCatching { Uri.parse(savedUriText) }.getOrNull()
+                                    if (savedUri != null) releasePersistedSubtitlePermission(context, savedUri)
+                                    playbackPrefs.edit().remove("external_subtitle_uri_${uriText.hashCode()}").apply()
+                                    externalSubtitleRestored = true
+                                    externalSubtitleMessage = "Referensi subtitle eksternal dihapus."
+                                    subtitleMenu = false
+                                }
+                            )
+                        }
                         externalSubtitleMessage?.let { message ->
                             DropdownMenuItem(text = { Text(message) }, enabled = false, onClick = {})
                         }
