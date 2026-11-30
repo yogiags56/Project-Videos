@@ -111,3 +111,9 @@ Added pure decisions for permanent focus loss, transient focus loss, ducking, fo
 Commits: `6ad9ffc2` (policy), `dec43ce6` (tests), `954944fd` (player integration).
 
 CI and physical device checks for wired/Bluetooth disconnect and competing audio applications remain pending.
+
+## Phase 3.9.13 — player state transition reducer
+
+Added a pure `reducePlayerPlaybackState` state reducer and nine JUnit tests. Integrated state updates into the native LibVLC event listener and player setup/retry paths. The state model includes IDLE, OPENING, PLAYING, PAUSED, BUFFERING, ENDED, ERROR, STOPPED, and RELEASED. RELEASED is terminal so late native callbacks cannot resurrect the logical player state. Retry sets STOPPED before replacing media and OPENING after media assignment; denied audio focus and startup failures enter ERROR. Device validation remains required.
+
+Commits: `52e8fd0f` (policy), `a29ea053` (tests), `61b538ef` and `71eef368` (integration/hardening).
