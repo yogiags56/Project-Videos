@@ -360,7 +360,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                 if (!isActive) return@launch
                                 // The job is cancelled on a new retry and before native player teardown.
                                 if (player.isSeekable && player.length > 0L) {
-                                    player.time = resumePosition.coerceAtMost(player.length - 1L)
+                                    player.time = normalizeRecoveryPosition(resumePosition, player.length)
                                     return@launch
                                 }
                             }
