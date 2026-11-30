@@ -39,3 +39,13 @@
 - Brightness adjustment is scoped to the current Activity window; system volume is changed through Android AudioManager.
 - Source commit: `c1036a25`.
 - CI and physical-device validation pending. Gesture arbitration, sensitivity, and overlay behavior must be tested on device before this milestone is considered complete.
+
+
+## Phase 3.3 — Advanced playback controls (initial implementation)
+- Added immersive fullscreen mode using AndroidX WindowInsetsControllerCompat; controls are hidden while fullscreen.
+- Added selectable display aspect ratios: automatic, 16:9, 4:3, 1:1, 21:9, and 9:16.
+- Added orientation choices: sensor/default, portrait, landscape, and full sensor.
+- Added Android Picture-in-Picture entry on API 26+ with a 16:9 PiP aspect ratio.
+- Declared `supportsPictureInPicture` and relevant configuration changes on MainActivity.
+- Source commits: `498a0bf8` (player controls), `28533d0a` (manifest).
+- CI and device validation pending. PiP behavior, rotation lifecycle, and video surface resizing must be checked on physical Android devices.
