@@ -183,3 +183,11 @@ Audit found the 2-second playback checkpoint called the full `savePlaybackRecord
 Commits: `e9a2d650` (policy), `447305fe` (tests), `ca66765b` (integration).
 
 This reduces unnecessary preference writes but does not make `SharedPreferences.apply()` synchronously durable. Android process-death behavior and actual persistence latency still require device testing; abrupt force-stop cannot be guaranteed to preserve the last few seconds of progress.
+
+## Phase 3.9.22 — audio and subtitle track restoration
+
+Extracted track matching into `TrackRestorationPolicy.kt`. Saved track names are normalized for case and whitespace and matched against currently available tracks first, allowing track IDs to change between media recreation or stream sessions. Legacy numeric IDs remain a fallback. Preferred subtitle-language aliases use a separate matcher that never chooses an arbitrary track when no alias matches. Integrated the policy into saved audio track and embedded subtitle restoration paths; explicit subtitle-disabled preference remains unchanged. Added seven unit tests for changed IDs, numeric fallback, invalid IDs, language aliases, Japanese native-name matching, missing language, and empty aliases.
+
+Commits: `985223c1` (policy), `047e46aa` (tests), `88c870ff` (player integration).
+
+The current player discovers tracks through its existing polling loop. Validation against actual LibVLC event timing and providers is still required; no claim is made that every streaming source exposes stable track names or immediate track lists.
