@@ -2,6 +2,10 @@ package com.meongdev.videos.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.widget.Toast
+import java.text.DateFormat
+import java.util.Date
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.CancellationSignal
@@ -24,12 +28,15 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -87,6 +94,7 @@ fun VideoLibraryScreen() {
     var menuOpen by remember { mutableStateOf(false) }
     var selectedFolder by remember { mutableStateOf<String?>(null) }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var detailsVideo by remember { mutableStateOf<VideoItem?>(null) }
     val scope = rememberCoroutineScope()
 
     fun reload() {
@@ -260,7 +268,7 @@ fun VideoLibraryScreen() {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(visible, key = { it.id }) { video -> VideoCard(video) }
+                    items(visible, key = { it.id }) { video -> VideoCard(video, onDetails = { detailsVideo = video }, onShare = { shareVideo(context, video) }) }
                 }
             }
         }
@@ -268,7 +276,7 @@ fun VideoLibraryScreen() {
 }
 
 @Composable
-private fun VideoCard(video: VideoItem) {
+private fun VideoCard(video: VideoItem, onDetails: () -> Unit, onShare: () -> Unit) {
     val context = LocalContext.current
     var thumbnail by remember(video.uri) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(video.uri) {
@@ -315,9 +323,54 @@ private fun VideoCard(video: VideoItem) {
                     Text(video.durationLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(video.sizeLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                    IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, contentDescription = "Bagikan video") }
+                    IconButton(onClick = onDetails) { Icon(Icons.Rounded.Info, contentDescription = "Detail video") }
+                }
             }
         }
     }
+    detailsVideo?.let { video ->
+        VideoDetailsDialog(video = video, onDismiss = { detailsVideo = null })
+    }
+}
+
+@Composable
+private fun VideoDetailsDialog(video: VideoItem, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Detail video") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(video.name, style = MaterialTheme.typography.titleMedium)
+                DetailLine("Resolusi", video.resolutionLabel)
+                DetailLine("Format", video.mimeType)
+                DetailLine("Durasi", video.durationLabel)
+                DetailLine("Ukuran", video.sizeLabel)
+                DetailLine("Folder", video.folderPath)
+                DetailLine("Ditambahkan", DateFormat.getDateTimeInstance().format(Date(video.dateAddedSeconds * 1000)))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } }
+    )
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+private fun shareVideo(context: android.content.Context, video: VideoItem) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = video.mimeType
+        putExtra(Intent.EXTRA_STREAM, video.uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    runCatching { context.startActivity(Intent.createChooser(intent, "Bagikan video")) }
+        .onFailure { Toast.makeText(context, "Tidak dapat membagikan video", Toast.LENGTH_SHORT).show() }
 }
 
 @Composable
