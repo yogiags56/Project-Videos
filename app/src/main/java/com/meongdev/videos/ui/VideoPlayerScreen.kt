@@ -458,7 +458,12 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 externalSubtitleRestored = true
             } else {
                 externalSubtitleMessage = "Subtitle tidak dapat dimuat. Pastikan format file didukung."
-                releasePersistedSubtitlePermission(context, subtitleUri)
+                val currentlySavedUri = playbackPrefs.getString(subtitlePreferenceKey, null)
+                    ?: playbackPrefs.getString("external_subtitle_uri_${uriText.hashCode()}", null)
+                // Do not revoke a grant that still belongs to the currently saved subtitle.
+                if (currentlySavedUri != subtitleUri.toString()) {
+                    releasePersistedSubtitlePermission(context, subtitleUri)
+                }
             }
         }
     }
