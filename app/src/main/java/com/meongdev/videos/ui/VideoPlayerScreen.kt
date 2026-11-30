@@ -47,6 +47,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -161,6 +162,15 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var aspectRatio by remember { mutableStateOf<Float?>(null) }
     var resumeRestored by remember(uriText) { mutableStateOf(false) }
     val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", Context.MODE_PRIVATE) }
+    var subtitleFontSize by remember(uriText) {
+        mutableStateOf(playbackPrefs.getInt("subtitle_font_size_${uriText.hashCode()}", 24).coerceIn(16, 48))
+    }
+    var subtitleColor by remember(uriText) {
+        mutableStateOf(playbackPrefs.getInt("subtitle_color_${uriText.hashCode()}", 0x00FFFFFF))
+    }
+    var subtitleBackgroundOpacity by remember(uriText) {
+        mutableStateOf(playbackPrefs.getInt("subtitle_bg_opacity_${uriText.hashCode()}", 0).coerceIn(0, 255))
+    }
     val historyKey = remember(uriText) { "position_${uriText.hashCode()}" }
     val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -420,6 +430,41 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Sinkronisasi: ${if (subtitleDelayMs > 0) "+" else ""}${subtitleDelayMs} ms")
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("Ukuran teks: ${subtitleFontSize}", style = MaterialTheme.typography.titleSmall)
+                    Slider(
+                        value = subtitleFontSize.toFloat(),
+                        onValueChange = { value ->
+                            subtitleFontSize = value.toInt().coerceIn(16, 48)
+                            playbackPrefs.edit().putInt("subtitle_font_size_${uriText.hashCode()}", subtitleFontSize).apply()
+                        },
+                        valueRange = 16f..48f,
+                        steps = 31
+                    )
+                    Text("Warna teks")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Putih" to 0x00FFFFFF, "Kuning" to 0x0000FFFF, "Sian" to 0x00FFFF00).forEach { (label, color) ->
+                            TextButton(onClick = {
+                                subtitleColor = color
+                                playbackPrefs.edit().putInt("subtitle_color_${uriText.hashCode()}", color).apply()
+                            }) { Text(label) }
+                        }
+                    }
+                    Text("Latar subtitle: ${subtitleBackgroundOpacity}")
+                    Slider(
+                        value = subtitleBackgroundOpacity.toFloat(),
+                        onValueChange = { value ->
+                            subtitleBackgroundOpacity = value.toInt().coerceIn(0, 255)
+                            playbackPrefs.edit().putInt("subtitle_bg_opacity_${uriText.hashCode()}", subtitleBackgroundOpacity).apply()
+                        },
+                        valueRange = 0f..255f,
+                        steps = 254
+                    )
+                    Text(
+                        "Tampilan baru diterapkan saat video dimuat ulang.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -480,6 +525,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             player.attachViews(layout, null, false, false)
                             val media = Media(libVlc, uri)
                             try {
+                                media.addOption(":freetype-rel-fontsize=${subtitleFontSize}")
+                                media.addOption(":freetype-color=${subtitleColor}")
+                                media.addOption(":freetype-background-opacity=${subtitleBackgroundOpacity}")
                                 player.media = media
                             } finally {
                                 media.release()
