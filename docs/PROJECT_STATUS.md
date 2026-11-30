@@ -278,3 +278,12 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - The subtitle menu reports whether the external subtitle loaded and whether it can be remembered across sessions.
 - Embedded subtitle selection and subtitle appearance preferences remain stored separately per video.
 - Device validation is still required for SRT/ASS/SSA/VTT providers, process recreation, revoked permissions, and LibVLC subtitle loading behavior. CI verifies compilation, not actual subtitle rendering.
+
+
+## Phase 3.7.5 — Per-video subtitle language preference
+
+- Commit `5330d056` adds a per-video subtitle language preference: Automatic, Indonesian, English, Japanese, and Arabic.
+- When VLC exposes embedded subtitle track names, the player matches common language aliases and selects a matching track. A previously saved explicit track selection takes precedence; an explicitly disabled subtitle remains disabled.
+- Choosing a language preference is saved per video. If no matching track is exposed, the player leaves the current/default selection unchanged rather than selecting an unrelated track.
+- CI workflow [#46350099019](https://github.com/yogiags56/Project-Videos/actions/runs/46350099019) was running when this note was added.
+- Track-name metadata and language aliases vary by media/container. Validate on real files with language metadata and test external subtitle files separately; this selection currently relies on VLC's exposed track names and does not parse subtitle file contents.
