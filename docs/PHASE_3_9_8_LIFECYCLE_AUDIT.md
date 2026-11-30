@@ -117,3 +117,11 @@ CI and physical device checks for wired/Bluetooth disconnect and competing audio
 Added a pure `reducePlayerPlaybackState` state reducer and nine JUnit tests. Integrated state updates into the native LibVLC event listener and player setup/retry paths. The state model includes IDLE, OPENING, PLAYING, PAUSED, BUFFERING, ENDED, ERROR, STOPPED, and RELEASED. RELEASED is terminal so late native callbacks cannot resurrect the logical player state. Retry sets STOPPED before replacing media and OPENING after media assignment; denied audio focus and startup failures enter ERROR. Device validation remains required.
 
 Commits: `52e8fd0f` (policy), `a29ea053` (tests), `61b538ef` and `71eef368` (integration/hardening).
+
+## Phase 3.9.14 — network callback lifecycle
+
+Added a pure callback guard (`shouldApplyNetworkCallback`) and validated-internet policy (`isValidatedInternet`) with six JUnit tests. The network `DisposableEffect` is now keyed to the application context and media URI, marks its subscription inactive before unregistering, ignores queued callbacks after disposal, and unregisters only when registration succeeded. Network availability still requires both INTERNET and VALIDATED capabilities; `onAvailable` alone is not treated as internet readiness.
+
+Commits: `acbf08c6` (policy), `41b762ca` (tests), `ea162f1f` (integration).
+
+CI and device validation for URI switching, callback races, Wi-Fi/mobile handover, and captive portals remain pending.
