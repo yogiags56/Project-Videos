@@ -1,10 +1,15 @@
 package com.meongdev.videos.ui
 
 import android.net.Uri
+import android.app.Activity
+import android.content.Context
+import android.media.AudioManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,9 +40,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import org.videolan.libvlc.LibVLC
@@ -62,6 +69,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var subtitleMenu by remember { mutableStateOf(false) }
     var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var subtitleTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
+    var gestureMessage by remember { mutableStateOf<String?>(null) }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { subtitleUri ->
         if (subtitleUri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(subtitleUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -108,19 +116,73 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             Text(title, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
         }
 
-        AndroidView(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            factory = { viewContext ->
-                VLCVideoLayout(viewContext).also { layout ->
-                    player.attachViews(layout, null, false, false)
-                    val media = Media(libVlc, uri)
-                    player.media = media
-                    media.release()
-                    player.play()
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { viewContext ->
+                    VLCVideoLayout(viewContext).also { layout ->
+                        player.attachViews(layout, null, false, false)
+                        val media = Media(libVlc, uri)
+                        player.media = media
+                        media.release()
+                        player.play()
+                    }
+                },
+                onRelease = { runCatching { player.detachViews() } }
+            )
+            Box(
+                modifier = Modifier.fillMaxSize().pointerInput(player, duration) {
+                    detectTapGestures(onDoubleTap = { offset ->
+                        val forward = offset.x >= size.width / 2f
+                        val target = (player.time + if (forward) 10_000L else -10_000L).coerceIn(0L, duration.toLong().coerceAtLeast(0L))
+                        player.time = target
+                        position = target.toFloat()
+                        gestureMessage = if (forward) "+10 detik" else "−10 detik"
+                    })
+                }.pointerInput(player, duration) {
+                    var startX = 0f
+                    var totalDx = 0f
+                    var startTime = 0L
+                    detectDragGestures(
+                        onDragStart = { offset -> startX = offset.x; totalDx = 0f; startTime = player.time },
+                        onDragEnd = { dragging = false },
+                        onDragCancel = { dragging = false },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            if (kotlin.math.abs(amount.x) > kotlin.math.abs(amount.y) || dragging) {
+                                dragging = true
+                                totalDx += amount.x
+                                val target = (startTime + (totalDx * 80f).toLong()).coerceIn(0L, duration.toLong().coerceAtLeast(0L))
+                                player.time = target
+                                position = target.toFloat()
+                                gestureMessage = "Geser: ${formatPlayerTime(target)}"
+                            } else if (startX < size.width / 2f) {
+                                val activity = context.findActivity()
+                                val attributes = activity?.window?.attributes
+                                if (attributes != null) {
+                                    val current = if (attributes.screenBrightness < 0f) 0.5f else attributes.screenBrightness
+                                    attributes.screenBrightness = (current - amount.y / size.height.coerceAtLeast(1).toFloat()).coerceIn(0.01f, 1f)
+                                    activity.window.attributes = attributes
+                                    gestureMessage = "Kecerahan ${(attributes.screenBrightness * 100).toInt()}%"
+                                }
+                            } else {
+                                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                                val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                val step = if (amount.y < 0f) 1 else -1
+                                audio.setStreamVolume(AudioManager.STREAM_MUSIC, (current + step).coerceIn(0, max), 0)
+                                gestureMessage = "Volume ${(audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max)}%"
+                            }
+                        }
+                    )
+                },
+                contentAlignment = Alignment.Center
+            ) {
+                if (gestureMessage != null) {
+                    Text(gestureMessage!!, color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.background(Color(0xAA101010), RoundedCornerShape(24.dp)).padding(horizontal = 20.dp, vertical = 12.dp))
                 }
-            },
-            onRelease = { runCatching { player.detachViews() } }
-        )
+            }
+        }
 
         Column(
             modifier = Modifier.fillMaxWidth().background(Color(0xCC101010)).padding(horizontal = 16.dp, vertical = 10.dp)
@@ -196,4 +258,10 @@ private fun formatPlayerTime(milliseconds: Long): String {
     val seconds = totalSeconds % 60L
     return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds)
     else "%02d:%02d".format(minutes, seconds)
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
