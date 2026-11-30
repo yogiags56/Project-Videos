@@ -329,3 +329,11 @@
 - Follow-up commit `b2a5b1e2` resets the per-media subtitle/audio track restoration guards before recreating LibVLC media during a network retry.
 - This allows the existing playback-state polling to rediscover tracks and reapply saved subtitle selection, external subtitle URI, and subtitle delay after reconnect.
 - The HLS foundation commit `28efe38f` passed CI: [workflow #46356743903](https://github.com/yogiags56/Project-Videos/actions/runs/46356743903). The follow-up recovery fix requires its own CI run and real-device validation.
+
+
+## Phase 3.9.1 — Persist selected audio track
+
+- Commit `9d52204e` stores the user's selected audio track by track name (with track ID as fallback) per video URI and reapplies it when tracks become available.
+- The audio-track restoration guard is reset whenever retry rebuilds the LibVLC media instance, alongside subtitle restoration state.
+- This improves continuity across reconnects and reopening the same video. Track names/IDs can vary across different encodes or stream variants, so restoration is best-effort and requires device validation.
+- CI for this commit is pending.
