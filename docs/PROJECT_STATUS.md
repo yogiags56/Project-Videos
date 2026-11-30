@@ -201,3 +201,6 @@ The project owner confirmed the first debug APK installs and runs normally on th
 
 - Phase 3.9.22: audio and embedded subtitle restoration now share a tested track matcher. It normalizes case/whitespace and matches by track name first (to tolerate LibVLC track-ID changes), then supports legacy numeric IDs; preferred-language aliases are matched without selecting arbitrary tracks. Added seven unit tests. Commits: `985223c1`, `047e46aa`, `88c870ff`.
 - CI and physical-device validation for real LibVLC track list timing, audio switching, subtitle switching, reconnect, and media recreation remain pending.
+
+- Phase 3.9.23: added generation-aware callback acceptance and lifecycle recovery snapshots. LibVLC events queued by an older retry/media generation are ignored, and callbacks after native resource release are rejected. Background recovery resumes only if the snapshot was actively playing/buffering, the media generation still matches, audio focus is granted, and the app is not in PiP. Reconnect seek positions are clamped to valid media duration. Added seven unit tests. Commits: `009d4594`, `2002a10a`, `b03ef974`, `99025482`.
+- CI and device validation for callback ordering, background/foreground transitions, PiP, audio focus, process recreation, and real streaming reconnect remain pending.
