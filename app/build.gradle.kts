@@ -29,7 +29,10 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    // BOM 2026.09.00 keeps the initial project on the API 36 toolchain.
+    // The 2026.11.01 BOM maps to Compose 1.13.x / Material3 1.5.0 and
+    // requires the newer API 37 + AGP 9.1 toolchain.
+    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
 

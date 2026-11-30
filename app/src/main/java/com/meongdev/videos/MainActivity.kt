@@ -10,18 +10,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,10 +53,24 @@ private fun VideosApp() {
             dynamicDarkColorScheme(context)
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             dynamicLightColorScheme(context)
-        else -> if (darkTheme) MaterialTheme.colorScheme else androidx.compose.material3.lightColorScheme()
+        darkTheme -> darkColorScheme()
+        else -> lightColorScheme()
     }
 
-    MaterialTheme(colorScheme = colorScheme) {
+    // Expressive rounded geometry is established globally; individual screens
+    // will add the larger M3 Expressive components and motion in later phases.
+    val expressiveShapes = Shapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(12.dp),
+        medium = RoundedCornerShape(18.dp),
+        large = RoundedCornerShape(24.dp),
+        extraLarge = RoundedCornerShape(32.dp)
+    )
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        shapes = expressiveShapes
+    ) {
         var selectedTab by remember { mutableIntStateOf(0) }
 
         Scaffold(
@@ -62,13 +80,23 @@ private fun VideosApp() {
                     NavigationBarItem(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        icon = { androidx.compose.material3.Icon(Icons.Rounded.VideoLibrary, contentDescription = null) },
+                        icon = {
+                            androidx.compose.material3.Icon(
+                                Icons.Rounded.VideoLibrary,
+                                contentDescription = null
+                            )
+                        },
                         label = { Text("Video") }
                     )
                     NavigationBarItem(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        icon = { androidx.compose.material3.Icon(Icons.Rounded.Folder, contentDescription = null) },
+                        icon = {
+                            androidx.compose.material3.Icon(
+                                Icons.Rounded.Folder,
+                                contentDescription = null
+                            )
+                        },
                         label = { Text("Folder") }
                     )
                 }
