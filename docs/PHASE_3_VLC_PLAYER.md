@@ -129,3 +129,12 @@
 - Commit `a39119df` fixes the startup denial branch so a denied focus request is not overwritten by the loading state.
 - CI workflows [#46345342106](https://github.com/yogiags56/Project-Videos/actions/runs/46345342106) and [#46345359091](https://github.com/yogiags56/Project-Videos/actions/runs/46345359091) were in progress at documentation time.
 - Device tests still required: incoming call, notification/navigation prompts, competing music app, ducking, wired/Bluetooth headset disconnect, and return to playback.
+
+
+## Phase 3.6.5 — Headset disconnect safety
+
+- Commit `f48ab40b` registers a scoped receiver for `AudioManager.ACTION_AUDIO_BECOMING_NOISY`.
+- When Android reports that the audio route is becoming noisy (for example, wired headset unplug or Bluetooth audio disconnect), playback pauses and the current position plus last-video metadata are persisted.
+- Playback is deliberately not resumed automatically after a headset disconnect, preventing unexpected audio from the phone speaker.
+- CI workflow [#46345698487](https://github.com/yogiags56/Project-Videos/actions/runs/46345698487) was running when this note was added.
+- Physical-device tests are required for wired headsets, Bluetooth A2DP disconnect, Bluetooth reconnect, and false-positive behavior.
