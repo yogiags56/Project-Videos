@@ -114,3 +114,16 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Commit `c1036a25` adds double-tap ±10-second seek, horizontal drag seek, left-side vertical brightness, and right-side vertical media-volume adjustment.
 - CI workflow [#46342200289](https://github.com/yogiags56/Project-Videos/actions/runs/46342200289) was triggered; result pending at documentation update.
 - Device validation and gesture sensitivity tuning remain required.
+
+
+## Phase 3.2 — Gesture controls CI passed
+- Workflow [#46342200289](https://github.com/yogiags56/Project-Videos/actions/runs/46342200289), commit `c1036a25` — success.
+- Workflow [#46342225973](https://github.com/yogiags56/Project-Videos/actions/runs/46342225973), commit `fee1b078` — success.
+- Workflow [#46342239565](https://github.com/yogiags56/Project-Videos/actions/runs/46342239565), commit `cc768b13` — success.
+- Gestures remain pending physical-device validation.
+
+## Phase 3.3 — Advanced playback controls
+- Commit `498a0bf8`: immersive fullscreen, aspect ratio selection, orientation selection, and PiP entry UI.
+- Commit `28533d0a`: manifest PiP capability and configuration changes.
+- Documentation commit `57ad6c60`.
+- CI/device validation pending. PiP entry and lifecycle behavior have not yet been tested on device.
