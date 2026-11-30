@@ -180,6 +180,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     }
     val player = remember(libVlc, uriText) { MediaPlayer(libVlc) }
     var playing by remember { mutableStateOf(false) }
+    var playerState by remember(uriText) { mutableStateOf(PlayerPlaybackState.IDLE) }
     var opening by remember { mutableStateOf(true) }
     var buffering by remember { mutableStateOf(false) }
     var bufferingPercent by remember { mutableStateOf(0f) }
@@ -290,6 +291,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             val resumePosition = player.safeResumePosition()
                 .takeIf { player.isSeekable && duration > 0f && it < duration.toLong() - 10_000L } ?: 0L
             opening = true
+            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
             buffering = false
             bufferingPercent = 0f
             playerError = null
@@ -495,16 +497,24 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 uiScope.launch {
                     when (event.type) {
                         MediaPlayer.Event.Opening -> {
+                            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
                             opening = true
                             buffering = false
                             bufferingPercent = 0f
                             playerError = null
                         }
                         MediaPlayer.Event.Buffering -> {
-                            buffering = true
-                            bufferingPercent = event.buffering.coerceIn(0f, 100f)
+                            val percent = event.buffering.coerceIn(0f, 100f)
+                            playerState = reducePlayerPlaybackState(
+                                playerState,
+                                if (percent >= 100f) PlayerPlaybackEvent.BUFFERING_FINISHED
+                                else PlayerPlaybackEvent.BUFFERING
+                            )
+                            buffering = percent < 100f
+                            bufferingPercent = percent
                         }
                         MediaPlayer.Event.Playing -> {
+                            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.PLAYING)
                             opening = false
                             buffering = false
                             bufferingPercent = 100f
@@ -512,10 +522,12 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             playerError = null
                         }
                         MediaPlayer.Event.Paused -> {
+                            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.PAUSED)
                             buffering = false
                             bufferingPercent = 0f
                         }
                         MediaPlayer.Event.EndReached -> {
+                            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.END_REACHED)
                             opening = false
                             buffering = false
                             bufferingPercent = 0f
@@ -523,6 +535,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             savePlaybackRecord(playbackPrefs, uriText, title, 0L)
                         }
                         MediaPlayer.Event.EncounteredError -> {
+                            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
                             opening = false
                             buffering = false
                             bufferingPercent = 0f
@@ -582,6 +595,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     DisposableEffect(player, historyKey) {
         onDispose {
             // Keep teardown ordering deterministic and continue after individual failures.
+            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.RELEASED)
             runCleanupActions(
                 { reconnectSeekJob?.cancel(); reconnectSeekJob = null },
                 { savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition()) },
@@ -824,6 +838,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                 return@also
                             }
                             player.attachViews(layout, null, false, false)
+                            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
                             val media = Media(libVlc, uri)
                             try {
                                 // Give network streams a larger buffer than local files.
@@ -850,6 +865,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                 playerError = "Audio sedang digunakan aplikasi lain. Coba putar kembali."
                             }
                         }.onFailure { error ->
+                            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
                             opening = false
                             playerError = error.localizedMessage ?: "Tidak dapat membuka video."
                         }
