@@ -17,7 +17,7 @@ Last updated: 2026-11-30
 | 1.1 | Dependency resolution, compile, debug APK | **CI passed; first debug APK artifact produced** |
 | 2 | Video Manager / MediaStore | Initial implementation committed; runtime/device testing pending |
 | 2.1 | Video details and sharing | Source committed; runtime/device testing pending |
-| 2.2 | File operations | Not started |
+| 2.2 | File operations | Initial rename/delete source committed; CI and device validation pending |
 | 2.3 | Favorites and watch history | Not started |
 | 3 | LibVLC Video Player | Dependency declared; player UI/integration not started |
 | 4 | Advanced playback | Not started |
@@ -57,5 +57,15 @@ Keep CI compilation validation separate from runtime/device validation. Do not c
 - CI invokes the installed Gradle distribution directly; Gradle wrapper scripts/JAR are not yet committed.
 - No device/emulator test evidence yet.
 - Video card tap does not launch playback; player integration belongs to Phase 3.
-- Rename, move, copy, delete, favorites, and watch history remain pending.
+- Rename and delete source flows are implemented; move/copy, favorites, and watch history remain pending.
 - Material 3 Expressive components, motion, and final typography will be expanded during UI polish.
+
+
+## Device smoke test update
+The project owner confirmed the first debug APK installs and runs normally on their Android device. This is a user-reported install/launch smoke test; detailed MediaStore, permission, and playback tests remain outstanding.
+
+## Phase 2.2 update
+- Per-video action menu now exposes Rename and Delete.
+- Confirmation dialogs are implemented.
+- Android 11+ uses MediaStore consent requests before mutating shared media.
+- CI validation for the latest source commits is pending.
