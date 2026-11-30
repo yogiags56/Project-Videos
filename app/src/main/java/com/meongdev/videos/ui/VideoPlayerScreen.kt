@@ -124,6 +124,17 @@ private fun savePlaybackPositionOnly(
     }
 }
 
+private fun savePlaybackRecordFromPlayer(
+    preferences: android.content.SharedPreferences,
+    uriText: String,
+    title: String,
+    player: MediaPlayer
+) {
+    val writeTicket = PlaybackPositionWriteRegistry.issue(uriText)
+    val sampledPosition = player.safeResumePosition()
+    savePlaybackRecord(preferences, uriText, title, sampledPosition, writeTicket)
+}
+
 private fun savePlaybackRecord(
     preferences: android.content.SharedPreferences,
     uriText: String,
@@ -545,7 +556,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     resumeAfterFocusLoss = decision.resumePending
                     if (decision.shouldPause) {
                         player.pause()
-                        savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
+                        savePlaybackRecordFromPlayer(playbackPrefs, uriText, title, player)
                     }
                 }
             }
@@ -686,7 +697,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 Lifecycle.Event.ON_PAUSE -> {
                     // Persist before the activity becomes fully backgrounded.
                     // This narrows the recovery window if Android later kills the process.
-                    savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
+                    savePlaybackRecordFromPlayer(playbackPrefs, uriText, title, player)
                 }
                 Lifecycle.Event.ON_STOP -> {
                     val inPictureInPicture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -698,8 +709,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     if (decision.shouldPause) {
                         val wasPlaying = player.isPlaying
                         val snapshotState = currentPlayerState
+                        val writeTicket = PlaybackPositionWriteRegistry.issue(uriText)
                         val resumePosition = player.safeResumePosition()
-                        savePlaybackRecord(playbackPrefs, uriText, title, resumePosition)
+                        savePlaybackRecord(playbackPrefs, uriText, title, resumePosition, writeTicket)
                         recoverySnapshot = PlayerRecoverySnapshot(
                             mediaGeneration = currentRetryGeneration,
                             playbackState = snapshotState,
@@ -742,7 +754,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.RELEASED)
                 runCleanupActions(
                     { reconnectSeekJob?.cancel(); reconnectSeekJob = null },
-                    { savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition()) },
+                    { savePlaybackRecordFromPlayer(playbackPrefs, uriText, title, player) },
                     { abandonPlaybackFocus() },
                     { player.stop() },
                     { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED },
@@ -1171,7 +1183,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 onValueChangeFinished = {
                     if (canSeek && duration > 0f) {
                         player.time = position.toLong()
-                        savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
+                        savePlaybackRecordFromPlayer(playbackPrefs, uriText, title, player)
                     }
                     dragging = false
                 },
@@ -1186,7 +1198,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 IconButton(onClick = {
                     if (player.isPlaying) {
                         player.pause()
-                        savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
+                        savePlaybackRecordFromPlayer(playbackPrefs, uriText, title, player)
                     } else if (requestPlaybackFocus()) player.play()
                 }) {
                     Icon(
