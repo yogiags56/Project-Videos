@@ -419,3 +419,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Non-seekable/live media now starts with UI position zero and does not receive a stale VOD timestamp. Seekable media retains the existing resume and near-end replay behavior.
 - The prior SharedPreferences declaration-order correction `df033af9` passed its Android build workflow: [#46365970767](https://github.com/yogiags56/Project-Videos/actions/runs/46365970767).
 - CI for this seek-safety change is pending. Device tests are still required for live HLS, VOD resume, process death, and playback lifecycle/resource release.
+
+
+## Phase 3.9.4 — Live-stream position and seek safety
+
+- Commit `57c426ea` centralizes safe resume-position capture: non-seekable media records position zero rather than a stale live timestamp.
+- The seek bar is disabled unless LibVLC reports the media as seekable; double-tap seeking and horizontal seek gestures are guarded the same way.
+- Background, headset-disconnect, periodic checkpoint, pause, and player-disposal checkpoints use the safe position helper.
+- This reduces invalid live-stream seeking. It does not prove the full lifecycle is leak-free; CI and device testing remain required.
