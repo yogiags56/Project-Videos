@@ -49,3 +49,18 @@
 - Declared `supportsPictureInPicture` and relevant configuration changes on MainActivity.
 - Source commits: `498a0bf8` (player controls), `28533d0a` (manifest).
 - CI and device validation pending. PiP behavior, rotation lifecycle, and video surface resizing must be checked on physical Android devices.
+
+
+## Phase 3.3 — Advanced playback controls CI passed
+- Workflow [#46342587166](https://github.com/yogiags56/Project-Videos/actions/runs/46342587166), commit `498a0bf8` — success.
+- Workflow [#46342597524](https://github.com/yogiags56/Project-Videos/actions/runs/46342597524), commit `28533d0a` — success.
+- Workflow [#46342613016](https://github.com/yogiags56/Project-Videos/actions/runs/46342613016), documentation commit `57ad6c60` — success.
+- Workflow [#46342623223](https://github.com/yogiags56/Project-Videos/actions/runs/46342623223), status update `24518dd3` — success.
+- These results confirm source compilation/packaging in CI, not device-level PiP, orientation, or fullscreen behavior.
+
+## Phase 3.4 — Playback history and resume
+- Commit `5ced7db6` persists each video's last playback position and most recently played video metadata in app-private SharedPreferences.
+- Position is periodically saved during playback and saved again when the player is disposed.
+- Resume is skipped near the beginning or end of a video to avoid surprising restarts/completion behavior.
+- CI workflow [#46342897055](https://github.com/yogiags56/Project-Videos/actions/runs/46342897055) was queued at the time of this update.
+- Resume behavior and process-death recovery still require device testing.
