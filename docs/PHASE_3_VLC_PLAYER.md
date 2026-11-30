@@ -183,3 +183,12 @@
 - The existing app-private SharedPreferences record remains the recovery source, and the library's Continue Watching entry can reopen the last indexed video at its saved position.
 - CI workflow [#46348002530](https://github.com/yogiags56/Project-Videos/actions/runs/46348002530) was running when this note was added.
 - This reduces the potential progress-loss window but does not guarantee a final callback when Android force-stops or kills the process. Validate by backgrounding under memory pressure, force-stop/relaunch, and reopening the same video on a physical device.
+
+
+## Phase 3.7.1 — Per-video subtitle synchronization
+
+- Commit `f1f2622b` stores subtitle delay independently for each video URI in app-private playback preferences.
+- Subtitle delay is restored after the VLC media duration becomes available, then applied through LibVLC's subtitle delay API.
+- Delay adjustments remain bounded between -10,000 ms and +10,000 ms in 250 ms steps; reset is persisted as zero.
+- CI workflow [#46348676323](https://github.com/yogiags56/Project-Videos/actions/runs/46348676323) was running when this note was added.
+- Validate with external SRT and embedded subtitle tracks on a device; confirm delay persists after leaving and reopening the same video, and remains independent between two videos.
