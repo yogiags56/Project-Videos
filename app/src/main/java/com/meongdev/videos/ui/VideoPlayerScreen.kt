@@ -151,6 +151,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var audioMenu by remember { mutableStateOf(false) }
     var subtitleMenu by remember { mutableStateOf(false) }
     var subtitleSettingsOpen by remember { mutableStateOf(false) }
+    val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", Context.MODE_PRIVATE) }
     var subtitleDelayMs by remember(uriText) { mutableStateOf(0L) }
     var subtitleDelayRestored by remember(uriText) { mutableStateOf(false) }
     var subtitleSelectionRestored by remember(uriText) { mutableStateOf(false) }
@@ -167,7 +168,6 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var orientationMenu by remember { mutableStateOf(false) }
     var aspectRatio by remember { mutableStateOf<Float?>(null) }
     var resumeRestored by remember(uriText) { mutableStateOf(false) }
-    val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", Context.MODE_PRIVATE) }
     var subtitleFontSize by remember(uriText) {
         mutableStateOf(playbackPrefs.getInt("subtitle_font_size_${uriText.hashCode()}", 24).coerceIn(16, 48))
     }
