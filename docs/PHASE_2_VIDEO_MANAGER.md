@@ -48,3 +48,6 @@ Validation status: source implementation committed; compilation and on-device be
 - Use the MediaStore image as fallback if extracted frames are unusable; otherwise let the UI show its video-file placeholder.
 - Use scaled frame extraction on API 27+ to reduce memory pressure.
 - Validation: source committed; CI compilation and device checks are pending. Brightness is only a heuristic; intentionally dark scenes may still have dark thumbnails.
+
+
+Implementation note: a rejected black MediaStore bitmap is recycled and is not reused as the final fallback. If all extracted frames are also unusable, the composable displays the neutral video-file placeholder instead of a black thumbnail.
