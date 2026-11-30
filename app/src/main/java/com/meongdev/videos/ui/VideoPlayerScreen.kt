@@ -530,7 +530,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             }
         }
         player.setEventListener(listener)
-        onDispose { player.setEventListener(null) }
+        onDispose {
+            // Listener teardown must not interfere with the independent player cleanup effect.
+            runCatching { player.setEventListener(null) }
+        }
     }
 
     DisposableEffect(lifecycleOwner, player, historyKey) {
@@ -565,10 +568,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
 
     DisposableEffect(player, historyKey) {
         onDispose {
-            savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
+            // Isolate teardown actions so one failure cannot block remaining releases.
+            runCatching { savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition()) }
             abandonPlaybackFocus()
             runCatching { player.stop() }
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            runCatching { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
             runCatching { player.detachViews() }
             runCatching { player.release() }
             runCatching { libVlc.release() }
