@@ -368,3 +368,10 @@
 - The seek bar is disabled unless LibVLC reports the media as seekable; double-tap seeking and horizontal seek gestures are guarded the same way.
 - Background, headset-disconnect, periodic checkpoint, pause, and player-disposal checkpoints use the safe position helper.
 - This reduces invalid live-stream seeking. It does not prove the full lifecycle is leak-free; CI and device testing remain required.
+
+
+## Phase 3.9.5 — Consistent seek-safe checkpoints
+
+- Commit `05e5e38d` replaces the remaining direct position writes in reconnect capture, seek-bar completion, and manual pause with `MediaPlayer.safeResumePosition()`.
+- The helper returns zero for non-seekable media, keeping the playback-history value consistent across pause, periodic save, lifecycle, headset, reconnect, and disposal paths.
+- CI is pending. This change is a targeted checkpoint consistency fix, not a completed resource-leak or device stress audit.
