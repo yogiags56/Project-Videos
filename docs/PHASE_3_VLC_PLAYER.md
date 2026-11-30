@@ -352,3 +352,11 @@
 - CI for `1acad4fc` exposed a Kotlin compile error: `playbackPrefs` was referenced before its declaration in `VideoPlayerScreen.kt`.
 - Commit `df033af9` moves the SharedPreferences declaration above the state initializers that read it. No playback behavior or persisted key format is changed.
 - Rebuild is required before treating Phase 3.9.2 as CI-passed. See prior failed build: [workflow #46358178850](https://github.com/yogiags56/Project-Videos/actions/runs/46358178850).
+
+
+## Phase 3.9.3 — Seek-safe playback position recovery
+
+- Commit `9165825a` gates saved-position restoration on LibVLC `player.isSeekable`.
+- Non-seekable/live media now starts with UI position zero and does not receive a stale VOD timestamp. Seekable media retains the existing resume and near-end replay behavior.
+- The prior SharedPreferences declaration-order correction `df033af9` passed its Android build workflow: [#46365970767](https://github.com/yogiags56/Project-Videos/actions/runs/46365970767).
+- CI for this seek-safety change is pending. Device tests are still required for live HLS, VOD resume, process death, and playback lifecycle/resource release.
