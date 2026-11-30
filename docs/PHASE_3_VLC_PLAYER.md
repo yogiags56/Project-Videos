@@ -262,3 +262,12 @@
 - LibVLC playback errors now report a network-specific message for HTTP(S) streams rather than a generic local-file/codec error.
 - This is the initial stream foundation, not full adaptive streaming or automatic reconnection. Verify HTTPS/HTTP sources, redirects, authentication-free URLs, buffering behavior, and live streams on devices.
 - Latest commit requires CI confirmation.
+
+
+## Phase 3.8.2 — Buffering progress feedback
+
+- Commit `73d9d8b8` consumes LibVLC's Buffering event percentage and displays a user-facing progress label while a stream buffers.
+- The player distinguishes initial HTTP(S) connection ("Menghubungkan ke streaming…"), local video opening, and active buffering percentage.
+- Buffer state resets on playback, pause, end-of-stream, and playback error events.
+- The HTTP(S) foundation from `af45f631` passed CI: [workflow #46351983833](https://github.com/yogiags56/Project-Videos/actions/runs/46351983833). Documentation workflows for that milestone also passed.
+- The buffering UI commit still needs its own CI result and device tests on slow networks and live streams.
