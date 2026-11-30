@@ -42,3 +42,7 @@ The workflow now uses the Android SDK already provisioned on the GitHub-hosted U
 
 ## Second SDK provisioning failure and follow-up
 The next CI log showed that `/usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager` does not exist on the hosted runner. The previous fixed-path assumption was incorrect. The workflow now discovers `sdkmanager` under the configured SDK root instead of assuming a specific cmdline-tools version/path, prints the selected path, and fails with a diagnostic listing if none is found. Await the next run before claiming the build is unblocked.
+
+
+## Third CI correction — use supported setup action contract
+The SDK discovery attempt failed because the hosted runner did not have a preinstalled `sdkmanager` in the assumed SDK root. The workflow now delegates command-line tools installation and license acceptance to `android-actions/setup-android@v4`, explicitly sets `packages: ''` to avoid the deprecated `tools` package, then installs Android platform 36 and build-tools 36.0.0 through the action-provided `sdkmanager` on PATH. This follows the action's current documented usage. The new CI run must still complete successfully before compilation can be considered validated.
