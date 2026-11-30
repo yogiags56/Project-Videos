@@ -13,9 +13,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -23,9 +23,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.VideoFile
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,6 +39,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -44,6 +49,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,7 +85,8 @@ fun VideoLibraryScreen() {
     var granted by remember { mutableStateOf(hasVideoPermission(context)) }
     var denied by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    var folder by remember { mutableStateOf<String?>(null) }
+    var selectedFolder by remember { mutableStateOf<String?>(null) }
+    var selectedTab by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
 
     fun reload() {
@@ -91,20 +98,20 @@ fun VideoLibraryScreen() {
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { allowed ->
-        granted = allowed
-        denied = !allowed
-        if (allowed) reload()
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        granted = result.values.any { it } || hasVideoPermission(context)
+        denied = !granted
+        if (granted) reload()
     }
 
     LaunchedEffect(Unit) {
         if (granted) reload()
     }
 
-    val visible = remember(videos, search, sort, folder) {
+    val visible = remember(videos, search, sort, selectedFolder) {
         val filtered = videos.filter {
-            (folder == null || it.folderPath == folder) &&
+            (selectedFolder == null || it.folderPath == selectedFolder) &&
                 it.name.contains(search, ignoreCase = true)
         }
         when (sort) {
@@ -114,64 +121,137 @@ fun VideoLibraryScreen() {
             VideoSort.DURATION -> filtered.sortedByDescending { it.durationMs }
         }
     }
+    val folders = remember(videos) {
+        videos.groupBy { it.folderPath }.map { (path, items) -> path to items.size }
+            .sortedBy { it.first.lowercase() }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text(if (folder == null) "Videos" else folder!!.substringAfterLast('/'))
                         Text(
-                            visible.size.toString() + " video",
+                            when {
+                                selectedFolder != null -> selectedFolder!!.substringAfterLast('/')
+                                selectedTab == 1 -> "Folder"
+                                else -> "Videos"
+                            }
+                        )
+                        Text(
+                            when {
+                                selectedTab == 1 -> "${folders.size} folder"
+                                else -> "${visible.size} video"
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
-                actions = {
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Rounded.Sort, contentDescription = "Urutkan")
+                navigationIcon = {
+                    if (selectedFolder != null) {
+                        IconButton(onClick = { selectedFolder = null; selectedTab = 1 }) {
+                            Icon(Icons.Rounded.ArrowBack, contentDescription = "Kembali ke folder")
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            VideoSort.values().forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.title) },
-                                    onClick = { sort = option; menuOpen = false }
-                                )
+                    }
+                },
+                actions = {
+                    if (selectedTab == 0) {
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Rounded.Sort, contentDescription = "Urutkan")
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                VideoSort.values().forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.title) },
+                                        onClick = { sort = option; menuOpen = false }
+                                    )
+                                }
                             }
                         }
                     }
                 }
             )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0; selectedFolder = null },
+                    icon = { Icon(Icons.Rounded.VideoLibrary, contentDescription = null) },
+                    label = { Text("Video") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1; selectedFolder = null },
+                    icon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
+                    label = { Text("Folder") }
+                )
+            }
         }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Cari video") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp)
-            )
-            if (folder != null) {
-                AssistChip(
-                    onClick = { folder = null },
-                    label = { Text("Semua folder") },
-                    modifier = Modifier.padding(horizontal = 16.dp)
+            if (selectedTab == 0) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    placeholder = { Text("Cari video") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp)
                 )
             }
             when {
                 !granted -> PermissionState(denied) {
-                    permissionLauncher.launch(videoPermissionName())
+                    permissionLauncher.launch(requestedVideoPermissions())
                 }
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
+                selectedTab == 1 -> {
+                    if (folders.isEmpty()) {
+                        EmptyState(false) {}
+                    } else {
+                        androidx.compose.foundation.lazy.LazyColumn(
+                            contentPadding = PaddingValues(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(folders.size) { index ->
+                                val (path, count) = folders[index]
+                                Card(
+                                    onClick = { selectedFolder = path; selectedTab = 0 },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                                    )
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Folder,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(32.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Column(Modifier.weight(1f)) {
+                                            Text(path.substringAfterLast('/').ifBlank { "Penyimpanan" }, style = MaterialTheme.typography.titleMedium)
+                                            Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Text("$count video", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 visible.isEmpty() -> EmptyState(videos.isNotEmpty()) {
-                    folder = null
+                    selectedFolder = null
                     search = ""
                 }
                 else -> LazyVerticalGrid(
@@ -271,9 +351,26 @@ private fun EmptyState(hasVideos: Boolean, showAll: () -> Unit) {
     }
 }
 
-private fun videoPermissionName(): String =
-    if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO
-    else Manifest.permission.READ_EXTERNAL_STORAGE
+private fun requestedVideoPermissions(): Array<String> = when {
+    Build.VERSION.SDK_INT >= 34 -> arrayOf(
+        Manifest.permission.READ_MEDIA_VIDEO,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+    )
+    Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_VIDEO)
+    else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+}
 
-private fun hasVideoPermission(context: android.content.Context): Boolean =
-    ContextCompat.checkSelfPermission(context, videoPermissionName()) == PackageManager.PERMISSION_GRANTED
+private fun hasVideoPermission(context: android.content.Context): Boolean {
+    val videoGranted = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.READ_MEDIA_VIDEO
+    ) == PackageManager.PERMISSION_GRANTED
+    val selectedGranted = Build.VERSION.SDK_INT >= 34 &&
+        ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        ) == PackageManager.PERMISSION_GRANTED
+    val legacyGranted = Build.VERSION.SDK_INT < 33 &&
+        ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED
+    return videoGranted || selectedGranted || legacyGranted
+}
