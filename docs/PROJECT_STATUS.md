@@ -339,3 +339,12 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - The callback is unregistered when the player screen leaves composition. Local-file playback does not register the network monitor.
 - This detects system network availability only; it does not prove the remote media host is reachable and does not automatically reconnect or resume playback.
 - Validate on device by toggling Wi-Fi/mobile data and testing captive portals, network handover, and server-side outages. CI for this commit is pending.
+
+
+## Phase 3.8.4 — Manual network retry and position recovery
+
+- Commit `9a697d6f` adds a manual retry action for HTTP(S) playback errors.
+- Retry checks that Android currently reports validated internet, recreates the LibVLC media instance with network/live caching options, requests audio focus, and attempts to restore the previous position for finite-duration media.
+- Retry is user-triggered; no background retry loop is started. Position restoration is best-effort and depends on the stream exposing a seekable duration.
+- Live streams without a meaningful duration restart from their available live position. Server reachability, authentication, expiring URLs, and device-level playback behavior still require real-device tests.
+- CI for this commit is pending.
