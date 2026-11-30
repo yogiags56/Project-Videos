@@ -102,6 +102,25 @@ fun VideoLibraryScreen() {
     var renameValue by remember { mutableStateOf("") }
     var deleteVideo by remember { mutableStateOf<VideoItem?>(null) }
     val scope = rememberCoroutineScope()
+    var pendingFileOperation by remember { mutableStateOf<String?>(null) }
+    var pendingRenameTarget by remember { mutableStateOf<VideoItem?>(null) }
+    var pendingRenameText by remember { mutableStateOf<String?>(null) }
+    val fileConsentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            scope.launch {
+                when (pendingFileOperation) {
+                    "delete" -> deleteVideo?.let { repository.deleteVideo(it) }
+                    "rename" -> if (pendingRenameTarget != null && pendingRenameText != null) repository.renameVideo(pendingRenameTarget!!, pendingRenameText!!)
+                }
+                deleteVideo = null
+                renameVideo = null
+                pendingFileOperation = null
+                pendingRenameTarget = null
+                pendingRenameText = null
+                reload()
+            }
+        } else { pendingFileOperation = null; pendingRenameTarget = null; pendingRenameText = null }
+    }
 
     fun reload() {
         scope.launch {
@@ -281,6 +300,47 @@ fun VideoLibraryScreen() {
     }
     detailsVideo?.let { video ->
         VideoDetailsDialog(video = video, onDismiss = { detailsVideo = null })
+    }
+    renameVideo?.let { item ->
+        AlertDialog(
+            onDismissRequest = { renameVideo = null },
+            title = { Text("Ganti nama video") },
+            text = { OutlinedTextField(value = renameValue, onValueChange = { renameValue = it }, singleLine = true, label = { Text("Nama file") }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val newName = renameValue.trim()
+                    if (newName.isNotEmpty()) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            runCatching {
+                                val sender = repository.createWriteRequest(item)
+                                pendingFileOperation = "rename"; pendingRenameTarget = item; pendingRenameText = newName
+                                fileConsentLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(sender!!).build())
+                            }.onFailure { Toast.makeText(context, "Tidak dapat meminta izin mengubah video", Toast.LENGTH_SHORT).show() }
+                        } else scope.launch { repository.renameVideo(item, newName); renameVideo = null; reload() }
+                    }
+                }) { Text("Simpan") }
+            },
+            dismissButton = { TextButton(onClick = { renameVideo = null }) { Text("Batal") } }
+        )
+    }
+    deleteVideo?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deleteVideo = null },
+            title = { Text("Hapus video?") },
+            text = { Text("Video ini akan dihapus dari perangkat: " + item.name) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        runCatching {
+                            val sender = repository.createDeleteRequest(item)
+                            pendingFileOperation = "delete"
+                            fileConsentLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(sender!!).build())
+                        }.onFailure { Toast.makeText(context, "Tidak dapat meminta izin menghapus video", Toast.LENGTH_SHORT).show() }
+                    } else scope.launch { repository.deleteVideo(item); deleteVideo = null; reload() }
+                }) { Text("Hapus") }
+            },
+            dismissButton = { TextButton(onClick = { deleteVideo = null }) { Text("Batal") } }
+        )
     }
 }
 
