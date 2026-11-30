@@ -216,3 +216,12 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Recent history is resolved against the current MediaStore video index; removed or inaccessible items are omitted from the visible list.
 - CI workflows [#46346781071](https://github.com/yogiags56/Project-Videos/actions/runs/46346781071) and [#46346813451](https://github.com/yogiags56/Project-Videos/actions/runs/46346813451) were running when this entry was written.
 - Force-stop/relaunch, process recreation, deleted-file handling, and storage permission revocation still require on-device validation.
+
+
+## Phase 3.6.8 — Recovery edge cases and history state
+
+- Commit `35118471` resets the stored resume position when LibVLC reports EndReached, and prevents a nearly completed video from reopening at its final seconds.
+- Commit `9b30c834` makes the recent-history UI refresh from an explicit revision state and clears history plus per-item resume positions in one preference edit.
+- Recent history remains backed by app-private SharedPreferences, so entries survive ordinary process recreation; only URIs still present in the current MediaStore index are shown.
+- CI workflows [#46347418145](https://github.com/yogiags56/Project-Videos/actions/runs/46347418145) and [#46347422939](https://github.com/yogiags56/Project-Videos/actions/runs/46347422939) were pending when this note was added.
+- Android force-stop/process-kill, permission revocation, and missing-file behavior still require device validation. A process killed without a final lifecycle callback relies on the periodic five-second save.
