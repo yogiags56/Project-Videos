@@ -98,17 +98,19 @@ private object PlaybackPersistenceLock {
 }
 
 private object PlaybackPositionWriteRegistry {
-    private val sequencers = java.util.concurrent.ConcurrentHashMap<String, PlaybackPositionWriteSequencer>()
+    // Keep only a bounded number of in-flight URI fingerprints. Tickets are globally monotonic,
+    // so eviction invalidates delayed callbacks without allowing a reopened URI to reuse a ticket.
+    private val registry = BoundedPlaybackPositionWriteRegistry()
 
     fun issue(uriText: String): Long = synchronized(PlaybackPersistenceLock.monitor) {
-        sequencers.getOrPut(uriText) { PlaybackPositionWriteSequencer() }.issue()
+        registry.issue(uriText)
     }
 
     fun shouldCommit(uriText: String, ticket: Long): Boolean =
-        sequencers[uriText]?.shouldCommit(ticket) == true
+        registry.shouldCommit(uriText, ticket)
 
     fun markCommitted(uriText: String, ticket: Long) {
-        sequencers[uriText]?.markCommitted(ticket)
+        registry.markCommitted(uriText, ticket)
     }
 }
 
