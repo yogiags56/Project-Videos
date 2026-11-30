@@ -75,3 +75,11 @@
 - Source commit: `f79feee2`.
 - CI workflow [#46343200609](https://github.com/yogiags56/Project-Videos/actions/runs/46343200609) was in progress at documentation time.
 - Subtitle appearance and timing must still be verified with real subtitle files on physical devices.
+
+
+## Phase 3.5 — CI failure investigation and correction
+- The initial subtitle customization commit `f79feee2` failed compilation because LibVLC 3.7.8 does not expose `MediaPlayer.setSpuTextScale`.
+- Removed the unsupported text-scale call and UI control in commit `c0ebeb9c`.
+- Subtitle synchronization remains implemented with `setSpuDelay` (microseconds).
+- Subtitle text size is deferred until a verified LibVLC API or supported subtitle-rendering approach is selected.
+- Rebuild after correction is required before Phase 3.5 can be considered build-green.
