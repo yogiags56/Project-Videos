@@ -179,7 +179,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var position by remember { mutableStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var speedMenu by remember { mutableStateOf(false) }
-    var playbackSpeed by remember { mutableStateOf(1.0f) }
+    var playbackSpeed by remember(uriText) {
+        mutableStateOf(playbackPrefs.getFloat("playback_speed_${uriText.hashCode()}", 1.0f).coerceIn(0.5f, 2.0f))
+    }
+    var playbackSpeedRestored by remember(uriText) { mutableStateOf(false) }
     var audioMenu by remember { mutableStateOf(false) }
     var subtitleMenu by remember { mutableStateOf(false) }
     var subtitleSettingsOpen by remember { mutableStateOf(false) }
@@ -199,7 +202,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var fullscreen by remember { mutableStateOf(false) }
     var aspectMenu by remember { mutableStateOf(false) }
     var orientationMenu by remember { mutableStateOf(false) }
-    var aspectRatio by remember { mutableStateOf<Float?>(null) }
+    var aspectRatio by remember(uriText) {
+        val savedRatio = playbackPrefs.getFloat("aspect_ratio_${uriText.hashCode()}", -1f)
+        mutableStateOf(savedRatio.takeIf { it > 0f })
+    }
     var resumeRestored by remember(uriText) { mutableStateOf(false) }
     var subtitleFontSize by remember(uriText) {
         mutableStateOf(playbackPrefs.getInt("subtitle_font_size_${uriText.hashCode()}", 24).coerceIn(16, 48))
@@ -281,6 +287,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 subtitleDelayRestored = false
                 externalSubtitleRestored = false
                 audioTrackSelectionRestored = false
+                playbackSpeedRestored = false
                 audioTracks = emptyList()
                 subtitleTracks = emptyList()
                 val retryMedia = Media(libVlc, uri)
@@ -589,6 +596,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     }
                     resumeRestored = true
                 }
+            }
+            if (!playbackSpeedRestored && (player.isPlaying || length > 0L)) {
+                runCatching { player.rate = playbackSpeed }
+                playbackSpeedRestored = true
             }
             if (player.isPlaying || length > 0L) {
                 audioTracks = runCatching { player.audioTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
@@ -1063,7 +1074,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     IconButton(onClick = { aspectMenu = true }) { Icon(Icons.Rounded.AspectRatio, contentDescription = "Rasio aspek", tint = Color.White) }
                     DropdownMenu(expanded = aspectMenu, onDismissRequest = { aspectMenu = false }) {
                         listOf("Otomatis" to null, "16:9" to (16f / 9f), "4:3" to (4f / 3f), "1:1" to 1f, "21:9" to (21f / 9f), "9:16" to (9f / 16f)).forEach { (label, ratio) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { aspectRatio = ratio; aspectMenu = false })
+                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                aspectRatio = ratio
+                                playbackPrefs.edit().putFloat("aspect_ratio_${uriText.hashCode()}", ratio ?: -1f).apply()
+                                aspectMenu = false
+                            })
                         }
                     }
                 }
@@ -1089,7 +1104,13 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     IconButton(onClick = { speedMenu = true }) { Icon(Icons.Rounded.Speed, contentDescription = "Kecepatan", tint = Color.White) }
                     DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
                         listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { rate ->
-                            DropdownMenuItem(text = { Text("${rate}x") }, onClick = { playbackSpeed = rate; player.rate = rate; speedMenu = false })
+                            DropdownMenuItem(text = { Text("${rate}x") }, onClick = {
+                                playbackSpeed = rate
+                                player.rate = rate
+                                playbackPrefs.edit().putFloat("playback_speed_${uriText.hashCode()}", rate).apply()
+                                playbackSpeedRestored = true
+                                speedMenu = false
+                            })
                         }
                     }
                 }
