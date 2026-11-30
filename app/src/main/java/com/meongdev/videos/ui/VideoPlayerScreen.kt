@@ -81,6 +81,33 @@ import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
 
+private fun savePlaybackRecord(
+    preferences: android.content.SharedPreferences,
+    uriText: String,
+    title: String,
+    positionMs: Long
+) {
+    val previous = runCatching {
+        org.json.JSONArray(preferences.getString("recent_video_uris", "[]"))
+    }.getOrDefault(org.json.JSONArray())
+    val ordered = buildList {
+        for (index in 0 until previous.length()) {
+            val value = previous.optString(index)
+            if (value.isNotBlank() && value != uriText) add(value)
+        }
+    }
+    val recent = org.json.JSONArray().apply {
+        put(uriText)
+        ordered.take(19).forEach { put(it) }
+    }
+    preferences.edit()
+        .putLong("position_${uriText.hashCode()}", positionMs.coerceAtLeast(0L))
+        .putString("last_video_uri", uriText)
+        .putString("last_video_title", title)
+        .putString("recent_video_uris", recent.toString())
+        .apply()
+}
+
 @Composable
 fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -208,13 +235,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     if (player.isPlaying) {
                         player.pause()
                         val currentPosition = player.time.coerceAtLeast(0L)
-                        if (currentPosition > 0L) {
-                            playbackPrefs.edit()
-                                .putLong(historyKey, currentPosition)
-                                .putString("last_video_uri", uriText)
-                                .putString("last_video_title", title)
-                                .apply()
-                        }
+                        savePlaybackRecord(playbackPrefs, uriText, title, currentPosition)
                     }
                 }
             }
@@ -276,12 +297,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         activity?.isInPictureInPictureMode == true
                     if (!inPictureInPicture) {
                         resumeAfterBackground = player.isPlaying
-                        if (player.time > 0L) {
-                            playbackPrefs.edit().putLong(historyKey, player.time)
-                                .putString("last_video_uri", uriText)
-                                .putString("last_video_title", title)
-                                .apply()
-                        }
+                        savePlaybackRecord(playbackPrefs, uriText, title, player.time)
                         if (resumeAfterBackground) player.pause()
                     }
                 }
@@ -301,11 +317,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     DisposableEffect(player, historyKey) {
         onDispose {
             val savedPosition = player.time.coerceAtLeast(0L)
-            playbackPrefs.edit()
-                .putLong(historyKey, savedPosition)
-                .putString("last_video_uri", uriText)
-                .putString("last_video_title", title)
-                .apply()
+            savePlaybackRecord(playbackPrefs, uriText, title, savedPosition)
             abandonPlaybackFocus()
             runCatching { player.stop() }
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -350,7 +362,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             if (!dragging) position = player.time.coerceAtLeast(0L).toFloat()
             val now = SystemClock.elapsedRealtime()
             if (player.isPlaying && player.time > 0L && now - lastPositionSaveAt >= 5_000L) {
-                playbackPrefs.edit().putLong(historyKey, player.time).putString("last_video_uri", uriText).putString("last_video_title", title).apply()
+                savePlaybackRecord(playbackPrefs, uriText, title, player.time)
                 lastPositionSaveAt = now
             }
             delay(250)
