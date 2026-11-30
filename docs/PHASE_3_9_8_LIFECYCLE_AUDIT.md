@@ -125,3 +125,11 @@ Added a pure callback guard (`shouldApplyNetworkCallback`) and validated-interne
 Commits: `acbf08c6` (policy), `41b762ca` (tests), `ea162f1f` (integration).
 
 CI and device validation for URI switching, callback races, Wi-Fi/mobile handover, and captive portals remain pending.
+
+## Phase 3.9.15 — playback error recovery policy
+
+Added `PlaybackErrorPolicy.kt` to classify failures into local-media-unplayable, network-unavailable/unvalidated, and stream-failed-with-validated-network. The LibVLC error callback now displays the classified actionable message. Automatic recovery is gated by the classification and bounded attempt counter; local media failures and unavailable networks do not trigger reconnect attempts. Five JUnit tests cover classification and retry boundaries.
+
+Commits: `1e08d3fe` (policy), `9c6d7280` (tests), `2cf11b4c` (integration).
+
+CI and device validation remain necessary for real decoder/codec failures, DNS/server timeouts, captive portals, and successful recovery after network restoration.
