@@ -98,6 +98,8 @@ private fun savePlaybackRecord(
     title: String,
     positionMs: Long
 ) {
+    val canonicalKey = playbackPositionKey(uriText)
+    val legacyKey = legacyPlaybackPositionKey(uriText)
     val previous = runCatching {
         org.json.JSONArray(preferences.getString("recent_video_uris", "[]"))
     }.getOrDefault(org.json.JSONArray())
@@ -112,7 +114,8 @@ private fun savePlaybackRecord(
         ordered.take(19).forEach { put(it) }
     }
     preferences.edit()
-        .putLong("position_${uriText.hashCode()}", positionMs.coerceAtLeast(0L))
+        .putLong(canonicalKey, positionMs.coerceAtLeast(0L))
+        .remove(legacyKey)
         .putString("last_video_uri", uriText)
         .putString("last_video_title", title)
         .putString("recent_video_uris", recent.toString())
@@ -233,7 +236,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var subtitleBackgroundOpacity by remember(uriText) {
         mutableStateOf(playbackPrefs.getInt("subtitle_bg_opacity_${uriText.hashCode()}", 0).coerceIn(0, 255))
     }
-    val historyKey = remember(uriText) { "position_${uriText.hashCode()}" }
+    val historyKey = remember(uriText) { playbackPositionKey(uriText) }
+    val legacyHistoryKey = remember(uriText) { legacyPlaybackPositionKey(uriText) }
     val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiScope = rememberCoroutineScope()
@@ -683,13 +687,19 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 duration = length.toFloat()
                 if (!resumeRestored) {
                     if (player.isSeekable) {
-                        val savedPosition = playbackPrefs.getLong(historyKey, 0L)
+                        val canonicalPosition = playbackPrefs.getLong(historyKey, -1L).takeIf { it >= 0L }
+                        val legacyPosition = playbackPrefs.getLong(legacyHistoryKey, -1L).takeIf { it >= 0L }
+                        val savedPosition = resolvePlaybackPosition(canonicalPosition, legacyPosition)
+                        if (canonicalPosition == null && legacyPosition != null) {
+                            // Migrate legacy hashCode-based progress without discarding user history.
+                            playbackPrefs.edit().putLong(historyKey, legacyPosition).remove(legacyHistoryKey).apply()
+                        }
                         if (savedPosition > 10_000L && savedPosition < length - 10_000L) {
                             player.time = savedPosition
                             position = savedPosition.toFloat()
                         } else if (savedPosition >= length - 10_000L) {
                             // A nearly completed item should replay from the beginning.
-                            playbackPrefs.edit().putLong(historyKey, 0L).apply()
+                            playbackPrefs.edit().putLong(historyKey, 0L).remove(legacyHistoryKey).apply()
                             position = 0f
                         }
                     } else {
