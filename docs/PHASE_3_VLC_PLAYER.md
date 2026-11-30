@@ -305,3 +305,12 @@
 - Follow-up commit `e56dc788` hardens the bounded reconnect counter: a LibVLC Playing event no longer resets the retry budget immediately.
 - The counter now resets only after playback remains active for 15 seconds, preventing rapid error/Playing flapping from repeatedly restoring the two-attempt budget and creating an effectively unbounded loop.
 - The automatic reconnect implementation passed CI at [workflow #46354506301](https://github.com/yogiags56/Project-Videos/actions/runs/46354506301). The follow-up fix requires its own CI confirmation.
+
+
+## Phase 3.8.5 verification update and next validation gate
+
+- Verification refresh (2026-11-30): the bounded reconnect feature commit `320e1a9c`, retry-budget hardening commit `e56dc788`, and their documentation workflows all completed successfully. In particular, workflow [#46355223672](https://github.com/yogiags56/Project-Videos/actions/runs/46355223672) passed for the stability fix.
+- The current confirmed CI state is green for the latest code and documentation changes in this milestone. CI confirms compilation/workflow success only; it does not establish successful playback against real streaming servers or device/network handover behavior.
+- Before declaring Phase 3.8 complete, validate: direct HTTP MP4, HTTPS MP4, HLS VOD, HLS live, server outage, Wi-Fi/mobile handover, captive portal, and retry exhaustion/manual retry.
+- For finite seekable media, confirm the resume position is restored after retry. For live/non-seekable media, confirm retry does not force a stale seek position.
+- Phase 3.8.6 is focused on live/HLS behavior and Phase 3.8.7 is the device/network validation gate. Do not mark either complete based on CI alone.
