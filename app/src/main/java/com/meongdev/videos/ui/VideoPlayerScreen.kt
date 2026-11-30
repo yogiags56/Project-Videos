@@ -38,6 +38,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -80,6 +82,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var playbackSpeed by remember { mutableStateOf(1.0f) }
     var audioMenu by remember { mutableStateOf(false) }
     var subtitleMenu by remember { mutableStateOf(false) }
+    var subtitleSettingsOpen by remember { mutableStateOf(false) }
+    var subtitleScale by remember { mutableStateOf(1.0f) }
+    var subtitleDelayMs by remember { mutableStateOf(0L) }
     var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var subtitleTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var gestureMessage by remember { mutableStateOf<String?>(null) }
@@ -156,6 +161,48 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             }
             delay(5_000)
         }
+    }
+
+    if (subtitleSettingsOpen) {
+        AlertDialog(
+            onDismissRequest = { subtitleSettingsOpen = false },
+            title = { Text("Pengaturan subtitle") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Ukuran teks: ${(subtitleScale * 100).toInt()}%")
+                    Slider(
+                        value = subtitleScale,
+                        onValueChange = {
+                            subtitleScale = it
+                            runCatching { player.setSpuTextScale(it) }
+                        },
+                        valueRange = 0.5f..2.0f
+                    )
+                    Text("Sinkronisasi: ${if (subtitleDelayMs > 0) "+" else ""}${subtitleDelayMs} ms")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        TextButton(onClick = {
+                            subtitleDelayMs = (subtitleDelayMs - 250L).coerceAtLeast(-10_000L)
+                            runCatching { player.setSpuDelay(subtitleDelayMs * 1_000L) }
+                        }) { Text("−250 ms") }
+                        TextButton(onClick = {
+                            subtitleDelayMs = 0L
+                            runCatching { player.setSpuDelay(0L) }
+                        }) { Text("Reset") }
+                        TextButton(onClick = {
+                            subtitleDelayMs = (subtitleDelayMs + 250L).coerceAtMost(10_000L)
+                            runCatching { player.setSpuDelay(subtitleDelayMs * 1_000L) }
+                        }) { Text("+250 ms") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { subtitleSettingsOpen = false }) { Text("Selesai") }
+            }
+        )
     }
 
     BackHandler(onBack = onBack)
@@ -294,6 +341,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             DropdownMenuItem(text = { Text(track.name ?: "Subtitle ${track.id}") }, onClick = { player.setSpuTrack(track.id); subtitleMenu = false })
                         }
                         DropdownMenuItem(text = { Text("Muat file subtitle…") }, onClick = { subtitleMenu = false; subtitlePicker.launch(arrayOf("application/x-subrip", "text/*", "application/octet-stream")) })
+                        DropdownMenuItem(text = { Text("Pengaturan subtitle…") }, onClick = { subtitleMenu = false; subtitleSettingsOpen = true })
                     }
                 }
                 Box {
