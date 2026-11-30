@@ -396,3 +396,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - The audio-track restoration guard is reset whenever retry rebuilds the LibVLC media instance, alongside subtitle restoration state.
 - This improves continuity across reconnects and reopening the same video. Track names/IDs can vary across different encodes or stream variants, so restoration is best-effort and requires device validation.
 - CI for this commit is pending.
+
+
+## Phase 3.9.2 — Per-video playback preferences
+
+- Commit `1acad4fc` persists playback speed (0.5x–2.0x) and aspect-ratio preference per video URI using SharedPreferences.
+- Preferences are loaded when the player opens and playback speed is reapplied once media tracks/duration become available. Retry resets the speed-restoration guard so the rate is reapplied to recreated media.
+- Aspect ratio supports the existing Auto option (stored as no forced ratio) and the explicit presets already exposed in the player.
+- CI is pending. Real-device verification is still required for codec/stream combinations and whether the selected aspect preference is applied consistently to the rendered video surface.
