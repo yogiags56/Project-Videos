@@ -257,6 +257,49 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         }
     }
+    val retryNetworkStream: () -> Unit = {
+        if (!networkAvailable) {
+            playerError = "Belum ada koneksi internet yang tervalidasi. Periksa jaringan lalu coba lagi."
+        } else {
+            val resumePosition = player.time.coerceAtLeast(0L)
+                .takeIf { duration > 0f && it < duration.toLong() - 10_000L } ?: 0L
+            opening = true
+            buffering = false
+            bufferingPercent = 0f
+            playerError = null
+            runCatching {
+                player.stop()
+                val retryMedia = Media(libVlc, uri)
+                try {
+                    retryMedia.addOption(":network-caching=1500")
+                    retryMedia.addOption(":live-caching=3000")
+                    player.media = retryMedia
+                } finally {
+                    retryMedia.release()
+                }
+                if (!requestPlaybackFocus()) {
+                    opening = false
+                    playerError = "Audio sedang digunakan aplikasi lain. Coba lagi."
+                } else {
+                    player.play()
+                    if (resumePosition > 0L) {
+                        uiScope.launch {
+                            repeat(20) {
+                                delay(250)
+                                if (player.length > 0L) {
+                                    player.time = resumePosition.coerceAtMost(player.length - 1L)
+                                    return@launch
+                                }
+                            }
+                        }
+                    }
+                }
+            }.onFailure { error ->
+                opening = false
+                playerError = error.localizedMessage ?: "Tidak dapat memulai ulang streaming."
+            }
+        }
+    }
     val abandonPlaybackFocus: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             audioManager.abandonAudioFocusRequest(audioFocusRequest!!)
@@ -740,12 +783,27 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 )
             }
             if (playerError != null) {
-                Text(
-                    playerError!!,
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.align(Alignment.Center).background(Color(0xCC101010), RoundedCornerShape(16.dp)).padding(20.dp)
-                )
+                Column(
+                    modifier = Modifier.align(Alignment.Center)
+                        .background(Color(0xE6101010), RoundedCornerShape(16.dp))
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        playerError!!,
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) {
+                        TextButton(
+                            onClick = retryNetworkStream,
+                            enabled = !opening
+                        ) {
+                            Text("Coba streaming lagi", color = Color.White)
+                        }
+                    }
+                }
             }
             Box(
                 modifier = Modifier.fillMaxSize().pointerInput(player, duration) {
