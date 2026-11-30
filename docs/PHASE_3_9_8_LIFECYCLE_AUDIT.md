@@ -83,3 +83,9 @@ Commits: `de833265` (URI-bound native ownership), `2055beb5` (failure-isolated t
 ## Validation status
 
 The source changes are committed. CI status has not yet been confirmed for these commits. No emulator or physical-device lifecycle scenario has been executed in this pass. In particular, repeated open/close, configuration changes, PiP transitions, and native memory/resource behavior remain unverified.
+
+## Phase 3.9.9 — automated cleanup policy regression
+
+Extracted `runCleanupActions` into the pure Kotlin policy file and wired the native player teardown to use it. Added JUnit coverage for continuation after a thrown cleanup action, deterministic order, and empty action lists. This tests orchestration behavior only; it does not prove that Android/LibVLC native resources are leak-free.
+
+Commits: `c67eef26`, `ba4916ea`, `d2fb5245`.
