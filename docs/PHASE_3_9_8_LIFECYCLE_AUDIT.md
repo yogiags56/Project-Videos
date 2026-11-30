@@ -225,3 +225,13 @@ A follow-up source review of `VideoPlayerScreen.kt` found that `PlaybackPosition
 No code change is claimed in this audit entry. The next implementation step is to replace the unbounded per-URI registry with a lifecycle-safe bounded design that preserves stale-write rejection across player replacement and delayed callbacks. Add deterministic tests for URI churn, same-URI reopen, older delayed tickets, and concurrent issue/commit ordering before integrating it. Do not simply evict a sequencer on player disposal: resetting ticket numbering can allow a delayed ticket from an earlier session to collide with a newly issued ticket for the same URI.
 
 Validation status: source finding only. CI, instrumentation, and physical-device stress testing remain pending.
+
+## Phase 3.9.27 — bounded playback write registry integration
+
+Replaced the unbounded URI-to-sequencer `ConcurrentHashMap` in `VideoPlayerScreen.kt` with `BoundedPlaybackPositionWriteRegistry`. The registry keeps at most 256 in-flight URI fingerprints in access-order LRU storage and stores SHA-256 URI fingerprints rather than raw URI strings. Tickets are globally monotonic within the registry; eviction invalidates pending tickets, and reopening an evicted URI receives a newer ticket, preventing a delayed callback from an earlier session from colliding with the reopened session. Successful commits remove their entry, so completed writes do not occupy registry capacity.
+
+Added/retained seven unit tests covering capacity, eviction rejection, URI reopen, committed-ticket reuse, newer-ticket invalidation, stale mark-committed behavior, and independent URI tickets. The player integration continues to serialize ticket issuance and preference commits through `PlaybackPersistenceLock`.
+
+Implementation commit: `7951bfc6`.
+
+Validation limits: this is source integration plus unit-test source coverage; no test execution, CI success, APK build, or device stress result is claimed. Next verify that the bounded registry tests compile and pass, then run same-URI reopen and high-URI-churn tests under concurrent issue/commit load. The 256-entry limit is a conservative in-flight bound, not a measured optimum.
