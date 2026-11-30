@@ -302,3 +302,13 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - This improves file discoverability in Storage Access Framework providers; it does not itself guarantee that every selected format is supported by the bundled LibVLC build.
 - The Kotlin build after the declaration-order fix `189d599d` completed successfully: [workflow #46350988674](https://github.com/yogiags56/Project-Videos/actions/runs/46350988674).
 - Validate SRT/ASS/SSA/VTT decoding and subtitle rendering on device. The latest MIME-filter commit requires its own CI confirmation.
+
+
+## Phase 3.7.7 — External subtitle recovery and permission cleanup
+
+- Commit `39abd021` adds cleanup for external subtitle document permissions and stale per-video URI references.
+- If LibVLC rejects a newly selected subtitle, any persistable read permission granted for that document is released instead of being leaked.
+- If a saved subtitle URI cannot be reattached, the stale preference is removed, its persisted read permission is released where present, and the player asks the user to select the subtitle again.
+- The subtitle menu now offers an explicit action to remove a saved external subtitle reference and release its permission.
+- The MIME filter support from `107cf9e6` passed CI: [workflow #46351360505](https://github.com/yogiags56/Project-Videos/actions/runs/46351360505).
+- The permission-cleanup commit still requires CI and on-device validation, including provider revocation and process recreation.
