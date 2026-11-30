@@ -28,4 +28,35 @@ class PlaybackPositionPolicyTest {
     fun seekableVideoAllowsZeroPosition() {
         assertEquals(0L, normalizeResumePosition(isSeekable = true, positionMs = 0L))
     }
+
+    @Test
+    fun cleanupContinuesAfterAnActionThrows() {
+        val completed = mutableListOf<String>()
+
+        runCleanupActions(
+            { completed += "checkpoint"; throw IllegalStateException("disk unavailable") },
+            { completed += "stop" },
+            { completed += "release-player" }
+        )
+
+        assertEquals(listOf("checkpoint", "stop", "release-player"), completed)
+    }
+
+    @Test
+    fun cleanupRunsAllActionsInOrderWhenNoneThrow() {
+        val completed = mutableListOf<Int>()
+
+        runCleanupActions(
+            { completed += 1 },
+            { completed += 2 },
+            { completed += 3 }
+        )
+
+        assertEquals(listOf(1, 2, 3), completed)
+    }
+
+    @Test
+    fun cleanupWithNoActionsIsSafe() {
+        runCleanupActions()
+    }
 }
