@@ -794,7 +794,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                 subtitleMenu = false
                             })
                         }
-                        DropdownMenuItem(text = { Text("Muat file subtitle…") }, onClick = { subtitleMenu = false; subtitlePicker.launch(arrayOf("application/x-subrip", "text/*", "application/octet-stream")) })
+                        DropdownMenuItem(text = { Text("Muat file subtitle…") }, onClick = { subtitleMenu = false; subtitlePicker.launch(
+                            arrayOf(
+                                "application/x-subrip",       // .srt
+                                "application/x-ass",          // .ass
+                                "application/x-ssa",          // .ssa
+                                "text/vtt",                   // .vtt
+                                "text/plain",                 // providers that expose subtitles as text
+                                "text/*",
+                                "application/octet-stream"    // providers with generic MIME metadata
+                            )
+                        ) })
                         externalSubtitleMessage?.let { message ->
                             DropdownMenuItem(text = { Text(message) }, enabled = false, onClick = {})
                         }
