@@ -163,6 +163,7 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - CI result for the latest test-enabled workflow is not yet confirmed.
 
 ## Phase 3.9.8 — Playback lifecycle and resource audit
-- Added [lifecycle/resource audit plan](PHASE_3_9_8_LIFECYCLE_AUDIT.md).
-- Defines ownership review and nine lifecycle scenarios covering repeated open/close, background/foreground, configuration change, PiP, audio focus, network callback cleanup, process death, and cleanup exceptions.
-- This is a documented test plan only. No source-level audit or device pass is claimed until the full player implementation is inspected and test evidence is recorded.
+- Reviewed `VideoPlayerScreen.kt` and bound LibVLC/MediaPlayer creation to `uriText`, preventing a reused composable from retaining a native player released for a previous URI.
+- Hardened teardown so checkpoint persistence, listener removal, orientation reset, stop, view detachment, and native releases are isolated from one another.
+- Commits: `de833265`, `2055beb5`; audit notes: `5682f15a`.
+- CI and device lifecycle validation are pending; no native leak-free claim is made.
