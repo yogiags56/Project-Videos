@@ -46,3 +46,9 @@ The next CI log showed that `/usr/local/lib/android/sdk/cmdline-tools/16.0/bin/s
 
 ## Third CI correction — use supported setup action contract
 The SDK discovery attempt failed because the hosted runner did not have a preinstalled `sdkmanager` in the assumed SDK root. The workflow now delegates command-line tools installation and license acceptance to `android-actions/setup-android@v4`, explicitly sets `packages: ''` to avoid the deprecated `tools` package, then installs Android platform 36 and build-tools 36.0.0 through the action-provided `sdkmanager` on PATH. This follows the action's current documented usage. The new CI run must still complete successfully before compilation can be considered validated.
+
+
+## Fourth CI finding — Maven Central throttling
+The latest run successfully completed JDK 17, Gradle 8.13, Android SDK setup, and Android platform/build-tools installation. It then failed during the wrapper-generation Gradle configuration because Maven Central returned HTTP 429 Too Many Requests for Kotlin plugin and related artifacts. Gradle configuration resolution occurs even for the wrapper task.
+
+Workflow improvement: removed the separate wrapper-generation Gradle invocation. CI now runs the installed Gradle 8.13 directly for `:app:assembleDebug` and retries up to three times with a 30-second pause to tolerate transient repository throttling. The next run will determine whether dependency resolution recovers. No APK/build success is claimed yet.
