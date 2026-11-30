@@ -153,6 +153,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var subtitleSettingsOpen by remember { mutableStateOf(false) }
     var subtitleDelayMs by remember(uriText) { mutableStateOf(0L) }
     var subtitleDelayRestored by remember(uriText) { mutableStateOf(false) }
+    var subtitleSelectionRestored by remember(uriText) { mutableStateOf(false) }
     var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var subtitleTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     var gestureMessage by remember { mutableStateOf<String?>(null) }
@@ -404,6 +405,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             if (player.isPlaying || length > 0L) {
                 audioTracks = runCatching { player.audioTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
                 subtitleTracks = runCatching { player.spuTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
+            }
+            if (!subtitleSelectionRestored && subtitleTracks.isNotEmpty()) {
+                val savedTrackName = playbackPrefs.getString("subtitle_track_${uriText.hashCode()}", null)
+                if (savedTrackName == "__disabled__") {
+                    runCatching { player.setSpuTrack(-1) }
+                } else if (!savedTrackName.isNullOrBlank()) {
+                    subtitleTracks.firstOrNull { it.name == savedTrackName && it.id >= 0 }?.let { track ->
+                        runCatching { player.setSpuTrack(track.id) }
+                    }
+                }
+                subtitleSelectionRestored = true
             }
             if (length > 0L && !subtitleDelayRestored) {
                 val savedSubtitleDelay = playbackPrefs.getLong("subtitle_delay_${uriText.hashCode()}", 0L)
@@ -668,9 +680,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 Box {
                     IconButton(onClick = { subtitleMenu = true }) { Icon(Icons.Rounded.Subtitles, contentDescription = "Subtitle", tint = Color.White) }
                     DropdownMenu(expanded = subtitleMenu, onDismissRequest = { subtitleMenu = false }) {
-                        DropdownMenuItem(text = { Text("Nonaktifkan subtitle") }, onClick = { player.setSpuTrack(-1); subtitleMenu = false })
+                        DropdownMenuItem(text = { Text("Nonaktifkan subtitle") }, onClick = {
+                            player.setSpuTrack(-1)
+                            playbackPrefs.edit().putString("subtitle_track_${uriText.hashCode()}", "__disabled__").apply()
+                            subtitleMenu = false
+                        })
                         subtitleTracks.filter { it.id >= 0 }.forEach { track ->
-                            DropdownMenuItem(text = { Text(track.name ?: "Subtitle ${track.id}") }, onClick = { player.setSpuTrack(track.id); subtitleMenu = false })
+                            DropdownMenuItem(text = { Text(track.name ?: "Subtitle ${track.id}") }, onClick = {
+                                player.setSpuTrack(track.id)
+                                playbackPrefs.edit().putString("subtitle_track_${uriText.hashCode()}", track.name ?: track.id.toString()).apply()
+                                subtitleMenu = false
+                            })
                         }
                         DropdownMenuItem(text = { Text("Muat file subtitle…") }, onClick = { subtitleMenu = false; subtitlePicker.launch(arrayOf("application/x-subrip", "text/*", "application/octet-stream")) })
                         DropdownMenuItem(text = { Text("Pengaturan subtitle…") }, onClick = { subtitleMenu = false; subtitleSettingsOpen = true })
