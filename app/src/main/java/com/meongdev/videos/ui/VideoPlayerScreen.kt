@@ -180,6 +180,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         LibVLC(context.applicationContext, arrayListOf("--no-drop-late-frames", "--no-skip-frames"))
     }
     val player = remember(libVlc, uriText) { MediaPlayer(libVlc) }
+    // One-shot teardown gate belongs to this exact native player pair.
+    val nativeReleaseGate = remember(player, libVlc) { AtomicBoolean(false) }
     var playing by remember { mutableStateOf(false) }
     var playerState by remember(uriText) { mutableStateOf(PlayerPlaybackState.IDLE) }
     var opening by remember { mutableStateOf(true) }
@@ -623,18 +625,20 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
 
     DisposableEffect(player, historyKey) {
         onDispose {
-            // Keep teardown ordering deterministic and continue after individual failures.
-            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.RELEASED)
-            runCleanupActions(
-                { reconnectSeekJob?.cancel(); reconnectSeekJob = null },
-                { savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition()) },
-                { abandonPlaybackFocus() },
-                { player.stop() },
-                { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED },
-                { player.detachViews() },
-                { player.release() },
-                { libVlc.release() }
-            )
+            // Only one disposal path may release this native player pair.
+            if (claimNativeResourceRelease(nativeReleaseGate)) {
+                playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.RELEASED)
+                runCleanupActions(
+                    { reconnectSeekJob?.cancel(); reconnectSeekJob = null },
+                    { savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition()) },
+                    { abandonPlaybackFocus() },
+                    { player.stop() },
+                    { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED },
+                    { player.detachViews() },
+                    { player.release() },
+                    { libVlc.release() }
+                )
+            }
         }
     }
 
