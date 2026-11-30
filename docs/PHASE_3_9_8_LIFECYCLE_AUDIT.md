@@ -235,3 +235,7 @@ Added/retained seven unit tests covering capacity, eviction rejection, URI reope
 Implementation commit: `7951bfc6`.
 
 Validation limits: this is source integration plus unit-test source coverage; no test execution, CI success, APK build, or device stress result is claimed. Next verify that the bounded registry tests compile and pass, then run same-URI reopen and high-URI-churn tests under concurrent issue/commit load. The 256-entry limit is a conservative in-flight bound, not a measured optimum.
+
+### Phase 3.9.27 cleanup note
+
+Removed the superseded unbounded `PlaybackPositionWriteSequencer` implementation and its four-test suite after the player switched to the bounded registry. The seven bounded-registry tests are now the relevant regression suite. Removal commits: `b7ed6ff1` and `9ee5e552`.
