@@ -141,3 +141,11 @@ Added `claimNativeResourceRelease(AtomicBoolean)` as a one-shot ownership gate f
 Commits: `5c8eabcc` (policy), `89e84e2e` (tests), `b0394d5d` (integration).
 
 This guards duplicate teardown calls at the application level; it does not by itself prove absence of native leaks or thread-safety inside LibVLC. Device validation remains required for rapid URI changes, navigation, configuration changes, PiP transitions, and repeated open/close cycles.
+
+## Phase 3.9.17 — streaming retry state hardening
+
+Added `isRetryRequestCurrent` and six JUnit tests. The retry coroutine captures a generation token and revalidates it after the 1.5-second delay. Its request is rejected if the generation changed, the source is not a network stream, validated network is unavailable, the error has cleared, playback is active, the state is STOPPED/RELEASED, or the native release gate has been claimed. Stop and teardown explicitly invalidate the generation and clear pending retry state. The existing retry budget remains capped at two attempts and is reset only after stable playback.
+
+Commits: `a33c3509` (policy), `3b2dbc8e` (tests), `10a8fcd4` (integration).
+
+CI and device validation are still required for real callback ordering, Stop during the delay window, rapid URL changes, and Wi-Fi/mobile transitions.
