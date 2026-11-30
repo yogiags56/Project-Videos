@@ -201,7 +201,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     var speedMenu by remember { mutableStateOf(false) }
     var playbackSpeed by remember(uriText) {
-        mutableStateOf(playbackPrefs.getFloat("playback_speed_${uriText.hashCode()}", 1.0f).coerceIn(0.5f, 2.0f))
+        mutableStateOf(getFloatMediaPreference(playbackPrefs, "playback_speed", uriText, 1.0f).coerceIn(0.5f, 2.0f))
     }
     var playbackSpeedRestored by remember(uriText) { mutableStateOf(false) }
     var audioMenu by remember { mutableStateOf(false) }
@@ -211,7 +211,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var subtitleDelayRestored by remember(uriText) { mutableStateOf(false) }
     var subtitleSelectionRestored by remember(uriText) { mutableStateOf(false) }
     var preferredSubtitleLanguage by remember(uriText) {
-        mutableStateOf(playbackPrefs.getString("subtitle_language_${uriText.hashCode()}", "id") ?: "id")
+        mutableStateOf(getStringMediaPreference(playbackPrefs, "subtitle_language", uriText, "id") ?: "id")
     }
     var externalSubtitleRestored by remember(uriText) { mutableStateOf(false) }
     var externalSubtitleMessage by remember { mutableStateOf<String?>(null) }
@@ -223,18 +223,29 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var aspectMenu by remember { mutableStateOf(false) }
     var orientationMenu by remember { mutableStateOf(false) }
     var aspectRatio by remember(uriText) {
-        val savedRatio = playbackPrefs.getFloat("aspect_ratio_${uriText.hashCode()}", -1f)
+        val savedRatio = getFloatMediaPreference(playbackPrefs, "aspect_ratio", uriText, -1f)
         mutableStateOf(savedRatio.takeIf { it > 0f })
     }
     var resumeRestored by remember(uriText) { mutableStateOf(false) }
     var subtitleFontSize by remember(uriText) {
-        mutableStateOf(playbackPrefs.getInt("subtitle_font_size_${uriText.hashCode()}", 24).coerceIn(16, 48))
+        mutableStateOf(getIntMediaPreference(playbackPrefs, "subtitle_font_size", uriText, 24).coerceIn(16, 48))
     }
     var subtitleColor by remember(uriText) {
-        mutableStateOf(playbackPrefs.getInt("subtitle_color_${uriText.hashCode()}", 0x00FFFFFF))
+        mutableStateOf(getIntMediaPreference(playbackPrefs, "subtitle_color", uriText, 0x00FFFFFF))
     }
     var subtitleBackgroundOpacity by remember(uriText) {
-        mutableStateOf(playbackPrefs.getInt("subtitle_bg_opacity_${uriText.hashCode()}", 0).coerceIn(0, 255))
+        mutableStateOf(getIntMediaPreference(playbackPrefs, "subtitle_bg_opacity", uriText, 0).coerceIn(0, 255))
+    }
+    LaunchedEffect(uriText) {
+        migrateLegacyMediaPreferences(
+            playbackPrefs,
+            uriText,
+            listOf(
+                "playback_speed", "subtitle_language", "aspect_ratio",
+                "subtitle_font_size", "subtitle_color", "subtitle_bg_opacity",
+                "audio_track", "subtitle_track", "subtitle_delay"
+            )
+        )
     }
     val historyKey = remember(uriText) { playbackPositionKey(uriText) }
     val legacyHistoryKey = remember(uriText) { legacyPlaybackPositionKey(uriText) }
@@ -737,7 +748,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 subtitleTracks = runCatching { player.spuTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
             }
             if (!audioTrackSelectionRestored && audioTracks.isNotEmpty()) {
-                val savedAudioTrackName = playbackPrefs.getString("audio_track_${uriText.hashCode()}", null)
+                val savedAudioTrackName = getStringMediaPreference(playbackPrefs, "audio_track", uriText, null)
                 if (!savedAudioTrackName.isNullOrBlank()) {
                     audioTracks.firstOrNull { track ->
                         track.id >= 0 && (track.name == savedAudioTrackName || track.id.toString() == savedAudioTrackName)
@@ -774,7 +785,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 externalSubtitleRestored = true
             }
             if (!subtitleSelectionRestored && subtitleTracks.isNotEmpty()) {
-                val savedTrackName = playbackPrefs.getString("subtitle_track_${uriText.hashCode()}", null)
+                val savedTrackName = getStringMediaPreference(playbackPrefs, "subtitle_track", uriText, null)
                 if (savedTrackName == "__disabled__") {
                     runCatching { player.setSpuTrack(-1) }
                 } else if (!savedTrackName.isNullOrBlank()) {
@@ -811,7 +822,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 subtitleSelectionRestored = true
             }
             if (length > 0L && !subtitleDelayRestored) {
-                val savedSubtitleDelay = playbackPrefs.getLong("subtitle_delay_${uriText.hashCode()}", 0L)
+                val savedSubtitleDelay = getLongMediaPreference(playbackPrefs, "subtitle_delay", uriText, 0L)
                     .coerceIn(-10_000L, 10_000L)
                 subtitleDelayMs = savedSubtitleDelay
                 runCatching { player.setSpuDelay(savedSubtitleDelay * 1_000L) }
@@ -841,7 +852,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         value = subtitleFontSize.toFloat(),
                         onValueChange = { value ->
                             subtitleFontSize = value.toInt().coerceIn(16, 48)
-                            playbackPrefs.edit().putInt("subtitle_font_size_${uriText.hashCode()}", subtitleFontSize).apply()
+                            playbackPrefs.edit().putInt(mediaPreferenceKey("subtitle_font_size", uriText), subtitleFontSize).apply()
                         },
                         valueRange = 16f..48f,
                         steps = 31
@@ -851,7 +862,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         listOf("Putih" to 0x00FFFFFF, "Kuning" to 0x00FFFF00, "Sian" to 0x0000FFFF).forEach { (label, color) ->
                             TextButton(onClick = {
                                 subtitleColor = color
-                                playbackPrefs.edit().putInt("subtitle_color_${uriText.hashCode()}", color).apply()
+                                playbackPrefs.edit().putInt(mediaPreferenceKey("subtitle_color", uriText), color).apply()
                             }) { Text(label) }
                         }
                     }
@@ -860,7 +871,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         value = subtitleBackgroundOpacity.toFloat(),
                         onValueChange = { value ->
                             subtitleBackgroundOpacity = value.toInt().coerceIn(0, 255)
-                            playbackPrefs.edit().putInt("subtitle_bg_opacity_${uriText.hashCode()}", subtitleBackgroundOpacity).apply()
+                            playbackPrefs.edit().putInt(mediaPreferenceKey("subtitle_bg_opacity", uriText), subtitleBackgroundOpacity).apply()
                         },
                         valueRange = 0f..255f,
                         steps = 254
@@ -877,17 +888,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     ) {
                         TextButton(onClick = {
                             subtitleDelayMs = (subtitleDelayMs - 250L).coerceAtLeast(-10_000L)
-                            playbackPrefs.edit().putLong("subtitle_delay_${uriText.hashCode()}", subtitleDelayMs).apply()
+                            playbackPrefs.edit().putLong(mediaPreferenceKey("subtitle_delay", uriText), subtitleDelayMs).apply()
                             runCatching { player.setSpuDelay(subtitleDelayMs * 1_000L) }
                         }) { Text("−250 ms") }
                         TextButton(onClick = {
                             subtitleDelayMs = 0L
-                            playbackPrefs.edit().putLong("subtitle_delay_${uriText.hashCode()}", 0L).apply()
+                            playbackPrefs.edit().putLong(mediaPreferenceKey("subtitle_delay", uriText), 0L).apply()
                             runCatching { player.setSpuDelay(0L) }
                         }) { Text("Reset") }
                         TextButton(onClick = {
                             subtitleDelayMs = (subtitleDelayMs + 250L).coerceAtMost(10_000L)
-                            playbackPrefs.edit().putLong("subtitle_delay_${uriText.hashCode()}", subtitleDelayMs).apply()
+                            playbackPrefs.edit().putLong(mediaPreferenceKey("subtitle_delay", uriText), subtitleDelayMs).apply()
                             runCatching { player.setSpuDelay(subtitleDelayMs * 1_000L) }
                         }) { Text("+250 ms") }
                     }
@@ -1136,7 +1147,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                     onClick = {
                                         player.setAudioTrack(track.id)
                                         playbackPrefs.edit()
-                                            .putString("audio_track_${uriText.hashCode()}", track.name ?: track.id.toString())
+                                            .putString(mediaPreferenceKey("audio_track", uriText), track.name ?: track.id.toString())
                                             .apply()
                                         audioTrackSelectionRestored = true
                                         audioMenu = false
@@ -1155,7 +1166,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                 text = { Text("Gunakan bahasa $label") },
                                 onClick = {
                                     preferredSubtitleLanguage = code
-                                    playbackPrefs.edit().putString("subtitle_language_${uriText.hashCode()}", code).apply()
+                                    playbackPrefs.edit().putString(mediaPreferenceKey("subtitle_language", uriText), code).apply()
                                     if (code != "auto") {
                                         val aliases = when (code) {
                                             "id" -> listOf("indonesian", "bahasa indonesia", "indo", "ind")
@@ -1168,7 +1179,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                             track.id >= 0 && aliases.any { alias -> track.name.orEmpty().lowercase().contains(alias) }
                                         }?.let { track ->
                                             player.setSpuTrack(track.id)
-                                            playbackPrefs.edit().putString("subtitle_track_${uriText.hashCode()}", track.name ?: track.id.toString()).apply()
+                                            playbackPrefs.edit().putString(mediaPreferenceKey("subtitle_track", uriText), track.name ?: track.id.toString()).apply()
                                         }
                                     }
                                     subtitleMenu = false
@@ -1177,13 +1188,13 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         }
                         DropdownMenuItem(text = { Text("Nonaktifkan subtitle") }, onClick = {
                             player.setSpuTrack(-1)
-                            playbackPrefs.edit().putString("subtitle_track_${uriText.hashCode()}", "__disabled__").apply()
+                            playbackPrefs.edit().putString(mediaPreferenceKey("subtitle_track", uriText), "__disabled__").apply()
                             subtitleMenu = false
                         })
                         subtitleTracks.filter { it.id >= 0 }.forEach { track ->
                             DropdownMenuItem(text = { Text(track.name ?: "Subtitle ${track.id}") }, onClick = {
                                 player.setSpuTrack(track.id)
-                                playbackPrefs.edit().putString("subtitle_track_${uriText.hashCode()}", track.name ?: track.id.toString()).apply()
+                                playbackPrefs.edit().putString(mediaPreferenceKey("subtitle_track", uriText), track.name ?: track.id.toString()).apply()
                                 subtitleMenu = false
                             })
                         }
@@ -1225,7 +1236,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         listOf("Otomatis" to null, "16:9" to (16f / 9f), "4:3" to (4f / 3f), "1:1" to 1f, "21:9" to (21f / 9f), "9:16" to (9f / 16f)).forEach { (label, ratio) ->
                             DropdownMenuItem(text = { Text(label) }, onClick = {
                                 aspectRatio = ratio
-                                playbackPrefs.edit().putFloat("aspect_ratio_${uriText.hashCode()}", ratio ?: -1f).apply()
+                                playbackPrefs.edit().putFloat(mediaPreferenceKey("aspect_ratio", uriText), ratio ?: -1f).apply()
                                 aspectMenu = false
                             })
                         }
@@ -1256,7 +1267,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             DropdownMenuItem(text = { Text("${rate}x") }, onClick = {
                                 playbackSpeed = rate
                                 player.rate = rate
-                                playbackPrefs.edit().putFloat("playback_speed_${uriText.hashCode()}", rate).apply()
+                                playbackPrefs.edit().putFloat(mediaPreferenceKey("playback_speed", uriText), rate).apply()
                                 playbackSpeedRestored = true
                                 speedMenu = false
                             })
