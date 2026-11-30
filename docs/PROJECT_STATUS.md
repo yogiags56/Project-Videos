@@ -442,3 +442,12 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Audio-focus abandonment is wrapped so cleanup continues even if the platform rejects or races the focus-release call; the local resume-after-focus flag is always cleared.
 - This hardens two teardown paths. It is not a substitute for device-level leak, rotation, background, and repeated-open/close tests.
 - CI for this commit is pending.
+
+
+## Phase 3.9.7 — Automated playback position policy tests
+
+- Extracted the seekability/position normalization rule into `PlaybackPositionPolicy.kt` so it can be tested without constructing LibVLC.
+- Added five JUnit tests for seekable positive positions, negative clamping, non-seekable/live streams, and zero position.
+- Added JUnit 4.13.2 and made the Android CI workflow run `:app:testDebugUnitTest` before assembling the debug APK.
+- Source/test commits: `d55e9df5`, `bf3f3570`; integration commits: `89b63a76`, `3728dfb6`, `14841f4d`.
+- CI is pending; this is automated unit coverage for the position policy, not device-level VLC stress testing.
