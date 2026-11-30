@@ -54,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
@@ -81,6 +83,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val player = remember(libVlc) { MediaPlayer(libVlc) }
     var playing by remember { mutableStateOf(false) }
     var opening by remember { mutableStateOf(true) }
+    var buffering by remember { mutableStateOf(false) }
     var playerError by remember { mutableStateOf<String?>(null) }
     var duration by remember { mutableStateOf(0f) }
     var position by remember { mutableStateOf(0f) }
@@ -103,6 +106,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val historyKey = remember(uriText) { "position_${uriText.hashCode()}" }
     val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val uiScope = rememberCoroutineScope()
     var resumeAfterBackground by remember(uriText) { mutableStateOf(false) }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { subtitleUri ->
         if (subtitleUri != null) {
@@ -130,6 +134,44 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 WindowCompat.setDecorFitsSystemWindows(window, true)
             }
         }
+    }
+
+    DisposableEffect(player, uiScope) {
+        val listener = MediaPlayer.EventListener { event ->
+            if (event != null) {
+                uiScope.launch {
+                    when (event.type) {
+                        MediaPlayer.Event.Opening -> {
+                            opening = true
+                            buffering = false
+                            playerError = null
+                        }
+                        MediaPlayer.Event.Buffering -> {
+                            buffering = true
+                        }
+                        MediaPlayer.Event.Playing -> {
+                            opening = false
+                            buffering = false
+                            playerError = null
+                        }
+                        MediaPlayer.Event.Paused -> {
+                            buffering = false
+                        }
+                        MediaPlayer.Event.EndReached -> {
+                            opening = false
+                            buffering = false
+                        }
+                        MediaPlayer.Event.EncounteredError -> {
+                            opening = false
+                            buffering = false
+                            playerError = "Video tidak dapat diputar. File mungkin rusak atau codec tidak didukung."
+                        }
+                    }
+                }
+            }
+        }
+        player.setEventListener(listener)
+        onDispose { player.setEventListener(null) }
     }
 
     DisposableEffect(lifecycleOwner, player, historyKey) {
@@ -179,10 +221,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         var lastPositionSaveAt = 0L
         while (true) {
             playing = player.isPlaying
-            if (player.isPlaying || player.length > 0L) {
+            if (player.isPlaying) {
                 opening = false
+                buffering = false
                 playerError = null
-            } else if (opening) {
+            } else if (opening && playerError == null) {
                 openingChecks++
                 if (openingChecks >= 40 && playerError == null) {
                     opening = false
@@ -288,7 +331,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 },
                 onRelease = { runCatching { player.detachViews() } }
             )
-            if (opening && playerError == null) {
+            if ((opening || buffering) && playerError == null) {
                 CircularProgressIndicator(color = Color.White)
             }
             if (playerError != null) {
