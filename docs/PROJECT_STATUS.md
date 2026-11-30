@@ -181,3 +181,6 @@ The project owner confirmed the first debug APK installs and runs normally on th
 
 - Phase 3.9.15: added typed playback-error classification for local media failure, unavailable/unvalidated network, and validated-network stream failure. Automatic retry now depends on the classification and enforces a bounded attempt count; local media and unavailable network do not auto-retry. Added five JUnit tests. Commits: `1e08d3fe`, `9c6d7280`, `2cf11b4c`.
 - CI and device validation for codec failures, unreachable servers, captive portals, and recovery remain pending.
+
+- Phase 3.9.16: added a per-native-player-pair one-shot release gate using `AtomicBoolean.compareAndSet`; teardown now claims ownership before checkpoint/stop/detach/release actions, preventing duplicate cleanup execution for the same MediaPlayer/LibVLC pair. Added three JUnit tests for first claim, repeated claims, and already-claimed gates. Commits: `5c8eabcc`, `89e84e2e`, `b0394d5d`.
+- CI and device validation for repeated navigation, rapid URI switching, configuration changes, PiP exit, and native allocation/release behavior remain pending.
