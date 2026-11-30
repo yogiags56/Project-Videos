@@ -5,24 +5,37 @@ Last updated: 2026-11-30
 ## Product baseline
 - Android-native app named Videos
 - Kotlin + Jetpack Compose
-- Material 3 Expressive design direction with expressive shape scale
+- Material 3 Expressive design direction; expressive shape and typography polish remains ongoing
 - Android Dynamic Color on Android 12+
-- LibVLC 3.7.8 playback engine
+- LibVLC 3.7.8 playback engine declared as a dependency
 - No music player, music library, or audio-library navigation
 
 ## Milestones
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Project structure and foundation | Scaffold committed |
-| 1.1 | Dependency resolution, compile, debug APK | CI validation runs; latest run in progress |
-| 2 | Video Manager / MediaStore | Initial feature set committed; CI/device validation pending |
-| 2.1 | Video details and sharing | Source committed; validation pending |
+| 1 | Project structure and foundation | Source scaffold committed |
+| 1.1 | Dependency resolution, compile, debug APK | **CI passed; first debug APK artifact produced** |
+| 2 | Video Manager / MediaStore | Initial implementation committed; runtime/device testing pending |
+| 2.1 | Video details and sharing | Source committed; runtime/device testing pending |
 | 2.2 | File operations | Not started |
 | 2.3 | Favorites and watch history | Not started |
-| 3 | LibVLC Video Player | Not started |
+| 3 | LibVLC Video Player | Dependency declared; player UI/integration not started |
 | 4 | Advanced playback | Not started |
 | 5 | UI polish and QA | Not started |
 | 6 | Release and licensing review | Not started |
+
+## First successful build
+- Workflow: [#46336381218](https://github.com/yogiags56/Project-Videos/actions/runs/46336381218)
+- Commit: `3901c4ed036694e0edb478e46bc8fc070b712764`
+- Job: Assemble debug APK — success
+- JDK 17, Gradle 8.13, Android SDK 36 setup — success
+- `:app:assembleDebug` — success
+- Artifact: `Videos-debug-apk`
+- Artifact ID: `15340241772`
+- SHA-256: `67b9fd69833be5f140ea9d5aef0717bf72fe50a3b0814a70faea148337435a2c`
+- Artifact retention expiry: 2026-12-14
+
+The successful CI run proves that the current source compiles and that a debug APK artifact was uploaded. It does not yet prove successful installation, runtime behavior, playback, or device compatibility.
 
 ## Phase 2 implementation
 - MediaStore video discovery and metadata model.
@@ -38,11 +51,11 @@ Last updated: 2026-11-30
 See [Phase 2 implementation notes](PHASE_2_VIDEO_MANAGER.md).
 
 ## Validation policy
-Do not mark Gradle sync, dependency resolution, compilation, APK generation, or device testing as complete until logs or artifacts prove success. Record failures and fixes.
+Keep CI compilation validation separate from runtime/device validation. Do not claim that playback, permission UX, file operations, or device compatibility work until they are tested on an emulator or physical device.
 
 ## Current limitations
-- Gradle wrapper scripts/JAR are generated on the CI runner, not committed yet.
-- Latest source is not yet build-verified.
+- CI invokes the installed Gradle distribution directly; Gradle wrapper scripts/JAR are not yet committed.
+- No device/emulator test evidence yet.
 - Video card tap does not launch playback; player integration belongs to Phase 3.
 - Rename, move, copy, delete, favorites, and watch history remain pending.
 - Material 3 Expressive components, motion, and final typography will be expanded during UI polish.
