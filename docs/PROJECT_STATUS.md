@@ -174,4 +174,5 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Added six JUnit tests covering normal background pause, already-paused playback, PiP continuity, focus-granted resume, focus-denied retention, and no-op resume.
 - Commits: `2afd3817`, `bfcca4e8`, `0be1464b`.
 - Phase 3.9.11: delayed reconnect seek is stored as a Job, cancelled before a subsequent retry and before player teardown, and checks coroutine activity before native player access. Source commit: `a6f29680`.
-- CI for the latest reconnect cancellation change and device lifecycle validation are pending; no native leak-free claim is made.
+- Phase 3.9.12: added pure audio-focus and noisy-output policies, eight JUnit regression tests, and integrated the decisions into the Android focus listener/headset receiver. Commits: `6ad9ffc2`, `dec43ce6`, `954944fd`.
+- CI for the audio-focus integration and physical-device validation are pending; no claim is made about actual headset/Bluetooth behavior until device testing.
