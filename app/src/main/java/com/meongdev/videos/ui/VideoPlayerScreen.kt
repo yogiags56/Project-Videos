@@ -547,17 +547,23 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 Lifecycle.Event.ON_STOP -> {
                     val inPictureInPicture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                         activity?.isInPictureInPictureMode == true
-                    if (!inPictureInPicture) {
-                        resumeAfterBackground = player.isPlaying
+                    val decision = decideBackgroundStop(
+                        isPlaying = player.isPlaying,
+                        isInPictureInPictureMode = inPictureInPicture
+                    )
+                    if (decision.shouldPause) {
                         savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
-                        if (resumeAfterBackground) player.pause()
+                        resumeAfterBackground = decision.resumePending
+                        player.pause()
                     }
                 }
                 Lifecycle.Event.ON_START -> {
-                    if (resumeAfterBackground) {
-                        resumeAfterBackground = false
-                        if (requestPlaybackFocus()) player.play()
-                    }
+                    val decision = decideBackgroundStart(
+                        resumePending = resumeAfterBackground,
+                        audioFocusGranted = if (resumeAfterBackground) requestPlaybackFocus() else false
+                    )
+                    resumeAfterBackground = decision.resumePending
+                    if (decision.shouldResume) player.play()
                 }
                 else -> Unit
             }
