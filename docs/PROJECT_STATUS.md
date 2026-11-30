@@ -183,3 +183,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - CI workflow [#46344950235](https://github.com/yogiags56/Project-Videos/actions/runs/46344950235) is pending.
 - Previous background lifecycle commit `a50a3cbe` passed workflow [#46344621807](https://github.com/yogiags56/Project-Videos/actions/runs/46344621807).
 - Device validation remains required.
+
+
+## Phase 3.6.4 — Android audio focus management
+
+- Commits `96afda3b` and `a39119df` implement Android audio focus request/abandon behavior, pause/resume on transient/permanent focus changes, ducking, and correct handling of denied startup focus.
+- CI workflows [#46345342106](https://github.com/yogiags56/Project-Videos/actions/runs/46345342106) and [#46345359091](https://github.com/yogiags56/Project-Videos/actions/runs/46345359091) are pending.
+- Native LibVLC event handling passed workflow [#46344950235](https://github.com/yogiags56/Project-Videos/actions/runs/46344950235).
+- Physical-device audio interruption and headset tests remain outstanding.
