@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.util.Rational
 import android.content.Context
 import android.media.AudioManager
+import android.media.AudioFocusRequest
+import android.media.AudioAttributes
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -108,6 +110,63 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiScope = rememberCoroutineScope()
     var resumeAfterBackground by remember(uriText) { mutableStateOf(false) }
+    var resumeAfterFocusLoss by remember(uriText) { mutableStateOf(false) }
+    val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val focusListener = remember(player) {
+        AudioManager.OnAudioFocusChangeListener { change ->
+            when (change) {
+                AudioManager.AUDIOFOCUS_LOSS -> {
+                    resumeAfterFocusLoss = false
+                    if (player.isPlaying) player.pause()
+                    runCatching { player.setVolume(100) }
+                }
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                    resumeAfterFocusLoss = player.isPlaying
+                    if (resumeAfterFocusLoss) player.pause()
+                    runCatching { player.setVolume(100) }
+                }
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> runCatching { player.setVolume(30) }
+                AudioManager.AUDIOFOCUS_GAIN -> {
+                    runCatching { player.setVolume(100) }
+                    if (resumeAfterFocusLoss) {
+                        resumeAfterFocusLoss = false
+                        player.play()
+                    }
+                }
+            }
+        }
+    }
+    val audioFocusRequest = remember(audioManager, focusListener) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(focusListener)
+                .setWillPauseWhenDucked(false)
+                .build()
+        } else null
+    }
+    val requestPlaybackFocus: () -> Boolean = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioManager.requestAudioFocus(audioFocusRequest!!) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }
+    }
+    val abandonPlaybackFocus: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioManager.abandonAudioFocusRequest(audioFocusRequest!!)
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.abandonAudioFocus(focusListener)
+        }
+        resumeAfterFocusLoss = false
+    }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { subtitleUri ->
         if (subtitleUri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(subtitleUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -194,7 +253,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 Lifecycle.Event.ON_START -> {
                     if (resumeAfterBackground) {
                         resumeAfterBackground = false
-                        player.play()
+                        if (requestPlaybackFocus()) player.play()
                     }
                 }
                 else -> Unit
@@ -208,6 +267,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         onDispose {
             val savedPosition = player.time.coerceAtLeast(0L)
             if (savedPosition > 0L) playbackPrefs.edit().putLong(historyKey, savedPosition).apply()
+            abandonPlaybackFocus()
             runCatching { player.stop() }
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             runCatching { player.detachViews() }
@@ -320,7 +380,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             } finally {
                                 media.release()
                             }
-                            player.play()
+                            if (requestPlaybackFocus()) player.play() else {
+                                opening = false
+                                playerError = "Audio sedang digunakan aplikasi lain. Coba putar kembali."
+                            }
                             opening = true
                             playerError = null
                         }.onFailure { error ->
@@ -414,7 +477,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(formatPlayerTime(position.toLong()), color = Color.White, style = MaterialTheme.typography.labelMedium)
-                IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
+                IconButton(onClick = { if (player.isPlaying) player.pause() else if (requestPlaybackFocus()) player.play() }) {
                     Icon(
                         if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (playing) "Jeda" else "Putar",
