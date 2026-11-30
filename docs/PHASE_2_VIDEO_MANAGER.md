@@ -51,3 +51,12 @@ Validation status: source implementation committed; compilation and on-device be
 
 
 Implementation note: a rejected black MediaStore bitmap is recycled and is not reused as the final fallback. If all extracted frames are also unusable, the composable displays the neutral video-file placeholder instead of a black thumbnail.
+
+
+## Phase 2.3 — Favorites (initial implementation)
+- Added a Favorites destination to the bottom navigation.
+- Added a per-video favorite toggle on each video card.
+- Persisted favorite content URIs in app-private SharedPreferences.
+- Favorites are filtered against the current MediaStore scan, so removed/unavailable videos do not appear in the favorites list.
+- Search and sort controls are available in both the Video and Favorites destinations.
+- Validation: source committed; CI compilation and on-device interaction testing pending.
