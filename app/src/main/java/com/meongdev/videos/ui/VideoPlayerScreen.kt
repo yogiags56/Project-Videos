@@ -87,6 +87,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var aspectMenu by remember { mutableStateOf(false) }
     var orientationMenu by remember { mutableStateOf(false) }
     var aspectRatio by remember { mutableStateOf<Float?>(null) }
+    var resumeRestored by remember(uriText) { mutableStateOf(false) }
+    val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", Context.MODE_PRIVATE) }
+    val historyKey = remember(uriText) { "position_${uriText.hashCode()}" }
     val activity = remember(context) { context.findActivity() }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { subtitleUri ->
         if (subtitleUri != null) {
@@ -116,7 +119,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(player) {        onDispose {
+    DisposableEffect(player, historyKey) {
+        onDispose {
+            val savedPosition = player.time.coerceAtLeast(0L)
+            if (savedPosition > 0L) playbackPrefs.edit().putLong(historyKey, savedPosition).apply()
             runCatching { player.stop() }
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             runCatching { player.detachViews() }
@@ -129,13 +135,26 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         while (true) {
             playing = player.isPlaying
             val length = player.length.coerceAtLeast(0L)
-            if (length > 0L) duration = length.toFloat()
+            if (length > 0L) {
+                duration = length.toFloat()
+                if (!resumeRestored) {
+                    val savedPosition = playbackPrefs.getLong(historyKey, 0L)
+                    if (savedPosition > 10_000L && savedPosition < length - 10_000L) {
+                        player.time = savedPosition
+                        position = savedPosition.toFloat()
+                    }
+                    resumeRestored = true
+                }
+            }
             if (player.isPlaying || length > 0L) {
                 audioTracks = runCatching { player.audioTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
                 subtitleTracks = runCatching { player.spuTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
             }
             if (!dragging) position = player.time.coerceAtLeast(0L).toFloat()
-            delay(400)
+            if (player.isPlaying && player.time > 0L) {
+                playbackPrefs.edit().putLong(historyKey, player.time).putString("last_video_uri", uriText).putString("last_video_title", title).apply()
+            }
+            delay(5_000)
         }
     }
 
