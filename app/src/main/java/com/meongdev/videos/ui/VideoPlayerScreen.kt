@@ -248,12 +248,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             val added = runCatching {
                 player.addSlave(IMedia.Slave.Type.Subtitle, subtitleUri, true)
             }.getOrDefault(false)
-            if (added) {
+            if (added && persisted) {
                 playbackPrefs.edit()
                     .putString("external_subtitle_uri_${uriText.hashCode()}", subtitleUri.toString())
                     .apply()
                 externalSubtitleRestored = true
-                externalSubtitleMessage = null
+                externalSubtitleMessage = "Subtitle eksternal dimuat dan akan diingat untuk video ini."
+            } else if (added) {
+                // The provider granted temporary access only; do not save a URI that
+                // cannot reliably be reopened after the process is recreated.
+                externalSubtitleMessage = "Subtitle dimuat untuk sesi ini, tetapi penyedia file tidak mengizinkan akses permanen."
+                externalSubtitleRestored = true
             } else {
                 externalSubtitleMessage = "Subtitle tidak dapat dimuat. Pastikan format file didukung."
                 if (!persisted) {
@@ -735,6 +740,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             })
                         }
                         DropdownMenuItem(text = { Text("Muat file subtitle…") }, onClick = { subtitleMenu = false; subtitlePicker.launch(arrayOf("application/x-subrip", "text/*", "application/octet-stream")) })
+                        externalSubtitleMessage?.let { message ->
+                            DropdownMenuItem(text = { Text(message) }, enabled = false, onClick = {})
+                        }
                         DropdownMenuItem(text = { Text("Pengaturan subtitle…") }, onClick = { subtitleMenu = false; subtitleSettingsOpen = true })
                     }
                 }
