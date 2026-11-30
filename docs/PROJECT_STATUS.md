@@ -19,7 +19,7 @@ Last updated: 2026-11-30
 | 2.1 | Video details and sharing | Source committed; runtime/device testing pending |
 | 2.2 | File operations | Initial rename/delete source committed; CI and device validation pending |
 | 2.3 | Favorites | Initial implementation committed; CI/device validation pending |
-| 3 | LibVLC Video Player | Dependency declared; player UI/integration not started |
+| 3 | LibVLC Video Player | Initial player screen and library launch integration committed; CI/device validation pending |
 | 4 | Advanced playback | Not started |
 | 5 | UI polish and QA | Not started |
 | 6 | Release and licensing review | Not started |
@@ -56,7 +56,7 @@ Keep CI compilation validation separate from runtime/device validation. Do not c
 ## Current limitations
 - CI invokes the installed Gradle distribution directly; Gradle wrapper scripts/JAR are not yet committed.
 - No device/emulator test evidence yet.
-- Video card tap does not launch playback; player integration belongs to Phase 3.
+- Initial video card tap launches the LibVLC player screen; playback behavior still requires device validation.
 - Rename/delete and favorites source flows are implemented; move/copy and watch history remain pending.
 - Material 3 Expressive components, motion, and final typography will be expanded during UI polish.
 
@@ -85,3 +85,20 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Search/sort controls are shared between Video and Favorites views.
 - Source commits: `7df74975`, `5c9dd1c8`, `c07c0992`.
 - CI/device validation for the latest Favorites commits is pending.
+
+
+## Favorites CI validation
+- Workflow #46340664293 (commit `7df74975`) — success.
+- Workflow #46340677653 (commit `5c9dd1c8`) — success.
+- Workflow #46340685740 (commit `c07c0992`) — success.
+- All three source milestones assembled and uploaded the debug APK successfully.
+
+## Phase 3 — initial LibVLC integration
+- Added `VideoPlayerScreen.kt` using LibVLC 3.7.8 and `VLCVideoLayout`.
+- Connected video-card tap to player screen, preserving the selected content URI and title.
+- Added seek bar, elapsed/total playback time, and play/pause.
+- Added speed presets from 0.5x through 2.0x.
+- Added external subtitle file picker and LibVLC subtitle attachment.
+- Player source commits: `9d2012a7`, `14448431`, `259e4214`, `990c3177`.
+- CI workflows for the initial player integration are running/pending; no successful player build is claimed yet.
+- Embedded track selection, gestures, aspect ratio, immersive fullscreen, PiP, error states, and device playback tests remain.
