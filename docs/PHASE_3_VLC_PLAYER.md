@@ -64,3 +64,14 @@
 - Resume is skipped near the beginning or end of a video to avoid surprising restarts/completion behavior.
 - CI workflow [#46342897055](https://github.com/yogiags56/Project-Videos/actions/runs/46342897055) was queued at the time of this update.
 - Resume behavior and process-death recovery still require device testing.
+
+
+## Phase 3.5 — Subtitle customization
+- Added an in-player subtitle settings dialog.
+- Added subtitle text scale control (50%–200%) using LibVLC's subtitle text scaling API.
+- Added subtitle synchronization adjustment in 250 ms steps, bounded from -10,000 ms to +10,000 ms.
+- Added one-tap synchronization reset.
+- Delay is passed to LibVLC in microseconds, matching its API unit.
+- Source commit: `f79feee2`.
+- CI workflow [#46343200609](https://github.com/yogiags56/Project-Videos/actions/runs/46343200609) was in progress at documentation time.
+- Subtitle appearance and timing must still be verified with real subtitle files on physical devices.
