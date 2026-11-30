@@ -443,7 +443,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     )
                     Text("Warna teks")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Putih" to 0x00FFFFFF, "Kuning" to 0x0000FFFF, "Sian" to 0x00FFFF00).forEach { (label, color) ->
+                        listOf("Putih" to 0x00FFFFFF, "Kuning" to 0x00FFFF00, "Sian" to 0x0000FFFF).forEach { (label, color) ->
                             TextButton(onClick = {
                                 subtitleColor = color
                                 playbackPrefs.edit().putInt("subtitle_color_${uriText.hashCode()}", color).apply()
