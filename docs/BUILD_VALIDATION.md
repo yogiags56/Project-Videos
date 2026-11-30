@@ -32,3 +32,9 @@ The workflow:
 - Device/runtime test: not yet performed.
 
 Do not mark any of these checks as passed until the GitHub Actions run provides evidence.
+
+
+## CI provisioning issue found and corrected
+The first workflow attempts failed before Gradle ran: `android-actions/setup-android@v3` attempted to resolve the deprecated SDK package `tools` and exited with code 1. This was an SDK setup failure, not evidence of an application compilation failure.
+
+The workflow now uses the Android SDK already provisioned on the GitHub-hosted Ubuntu runner and invokes its command-line tools directly to accept licenses and install platform 36, build-tools 36.0.0, and platform-tools. The next workflow run must confirm whether this correction works.
