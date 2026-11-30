@@ -49,4 +49,5 @@ dependencies {
 
     // VLC Android playback engine. Native AAR is large; selected ABIs are configured above.
     implementation("org.videolan.android:libvlc-all:3.7.8")
+    testImplementation("junit:junit:4.13.2")
 }
