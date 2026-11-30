@@ -169,4 +169,8 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Added pure `runCleanupActions` policy and wired it into the player teardown so every cleanup step is attempted in order even when a prior step throws.
 - Added three JUnit regression tests: cleanup continues after an exception, cleanup preserves action order, and empty cleanup is safe.
 - Commits: `c67eef26`, `ba4916ea`, `d2fb5245`.
+- Added `LifecyclePlaybackPolicy.kt` to make background/PiP pause and resume decisions deterministic and unit-testable.
+- Background resume intent is now retained if audio focus is denied, rather than being cleared before playback actually resumes.
+- Added six JUnit tests covering normal background pause, already-paused playback, PiP continuity, focus-granted resume, focus-denied retention, and no-op resume.
+- Commits: `2afd3817`, `bfcca4e8`, `0be1464b`.
 - CI and device lifecycle validation are pending; no native leak-free claim is made.
