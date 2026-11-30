@@ -375,3 +375,11 @@
 - Commit `05e5e38d` replaces the remaining direct position writes in reconnect capture, seek-bar completion, and manual pause with `MediaPlayer.safeResumePosition()`.
 - The helper returns zero for non-seekable media, keeping the playback-history value consistent across pause, periodic save, lifecycle, headset, reconnect, and disposal paths.
 - CI is pending. This change is a targeted checkpoint consistency fix, not a completed resource-leak or device stress audit.
+
+
+## Phase 3.9.6 — Defensive resource cleanup
+
+- Commit `b69c3e15` makes `safeResumePosition()` defensive: if LibVLC position/seekability access fails during teardown, it safely returns zero instead of throwing.
+- Audio-focus abandonment is wrapped so cleanup continues even if the platform rejects or races the focus-release call; the local resume-after-focus flag is always cleared.
+- This hardens two teardown paths. It is not a substitute for device-level leak, rotation, background, and repeated-open/close tests.
+- CI for this commit is pending.
