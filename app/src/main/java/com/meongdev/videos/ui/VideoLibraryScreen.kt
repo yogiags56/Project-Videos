@@ -336,6 +336,15 @@ private fun VideoCard(video: VideoItem, onDetails: () -> Unit, onShare: () -> Un
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, contentDescription = "Bagikan video") }
                     IconButton(onClick = onDetails) { Icon(Icons.Rounded.Info, contentDescription = "Detail video") }
+                    Box {
+                        IconButton(onClick = { actionsExpanded = true }) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = "Aksi video")
+                        }
+                        DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                            DropdownMenuItem(text = { Text("Ganti nama") }, leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) }, onClick = { actionsExpanded = false; onRename() })
+                            DropdownMenuItem(text = { Text("Hapus") }, leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) }, onClick = { actionsExpanded = false; onDelete() })
+                        }
+                    }
                 }
             }
         }
