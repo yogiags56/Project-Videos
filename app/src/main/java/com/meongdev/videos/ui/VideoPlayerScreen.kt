@@ -8,6 +8,9 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Rational
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioManager
 import android.media.AudioFocusRequest
 import android.media.AudioAttributes
@@ -63,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -192,6 +196,37 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
                 WindowCompat.setDecorFitsSystemWindows(window, true)
             }
+        }
+    }
+
+    DisposableEffect(context, player) {
+        val noisyReceiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                    // Never resume automatically after a headset disconnect.
+                    resumeAfterFocusLoss = false
+                    if (player.isPlaying) {
+                        player.pause()
+                        val currentPosition = player.time.coerceAtLeast(0L)
+                        if (currentPosition > 0L) {
+                            playbackPrefs.edit()
+                                .putLong(historyKey, currentPosition)
+                                .putString("last_video_uri", uriText)
+                                .putString("last_video_title", title)
+                                .apply()
+                        }
+                    }
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            noisyReceiver,
+            IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose {
+            runCatching { context.unregisterReceiver(noisyReceiver) }
         }
     }
 
