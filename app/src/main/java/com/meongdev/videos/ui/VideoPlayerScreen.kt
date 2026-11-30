@@ -301,7 +301,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     DisposableEffect(player, historyKey) {
         onDispose {
             val savedPosition = player.time.coerceAtLeast(0L)
-            if (savedPosition > 0L) playbackPrefs.edit().putLong(historyKey, savedPosition).apply()
+            playbackPrefs.edit()
+                .putLong(historyKey, savedPosition)
+                .putString("last_video_uri", uriText)
+                .putString("last_video_title", title)
+                .apply()
             abandonPlaybackFocus()
             runCatching { player.stop() }
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
