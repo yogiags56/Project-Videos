@@ -85,6 +85,9 @@ import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
 
+private fun MediaPlayer.safeResumePosition(): Long =
+    if (isSeekable) time.coerceAtLeast(0L) else 0L
+
 private fun savePlaybackRecord(
     preferences: android.content.SharedPreferences,
     uriText: String,
@@ -177,6 +180,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var automaticReconnectPending by remember(uriText) { mutableStateOf(false) }
     var playerError by remember { mutableStateOf<String?>(null) }
     var duration by remember { mutableStateOf(0f) }
+    var canSeek by remember(uriText) { mutableStateOf(false) }
     var position by remember { mutableStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var speedMenu by remember { mutableStateOf(false) }
@@ -421,8 +425,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     resumeAfterFocusLoss = false
                     if (player.isPlaying) {
                         player.pause()
-                        val currentPosition = player.time.coerceAtLeast(0L)
-                        savePlaybackRecord(playbackPrefs, uriText, title, currentPosition)
+                        savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
                     }
                 }
             }
@@ -528,14 +531,14 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 Lifecycle.Event.ON_PAUSE -> {
                     // Persist before the activity becomes fully backgrounded.
                     // This narrows the recovery window if Android later kills the process.
-                    savePlaybackRecord(playbackPrefs, uriText, title, player.time.coerceAtLeast(0L))
+                    savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
                 }
                 Lifecycle.Event.ON_STOP -> {
                     val inPictureInPicture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                         activity?.isInPictureInPictureMode == true
                     if (!inPictureInPicture) {
                         resumeAfterBackground = player.isPlaying
-                        savePlaybackRecord(playbackPrefs, uriText, title, player.time)
+                        savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
                         if (resumeAfterBackground) player.pause()
                     }
                 }
@@ -554,8 +557,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
 
     DisposableEffect(player, historyKey) {
         onDispose {
-            val savedPosition = player.time.coerceAtLeast(0L)
-            savePlaybackRecord(playbackPrefs, uriText, title, savedPosition)
+            savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
             abandonPlaybackFocus()
             runCatching { player.stop() }
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -570,6 +572,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         var lastPositionSaveAt = 0L
         while (true) {
             playing = player.isPlaying
+            canSeek = runCatching { player.isSeekable }.getOrDefault(false)
             if (player.isPlaying) {
                 opening = false
                 buffering = false
@@ -686,7 +689,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             val now = SystemClock.elapsedRealtime()
             if (player.isPlaying && now - lastPositionSaveAt >= 2_000L) {
                 // Frequent checkpoints reduce lost progress if Android kills the process.
-                savePlaybackRecord(playbackPrefs, uriText, title, player.time.coerceAtLeast(0L))
+                savePlaybackRecord(playbackPrefs, uriText, title, player.safeResumePosition())
                 lastPositionSaveAt = now
             }
             delay(250)
@@ -889,15 +892,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 }
             }
             Box(
-                modifier = Modifier.fillMaxSize().pointerInput(player, duration) {
+                modifier = Modifier.fillMaxSize().pointerInput(player, duration, canSeek) {
                     detectTapGestures(onDoubleTap = { offset ->
-                        val forward = offset.x >= size.width / 2f
-                        val target = (player.time + if (forward) 10_000L else -10_000L).coerceIn(0L, duration.toLong().coerceAtLeast(0L))
-                        player.time = target
-                        position = target.toFloat()
-                        gestureMessage = if (forward) "+10 detik" else "−10 detik"
+                        if (canSeek && duration > 0f) {
+                            val forward = offset.x >= size.width / 2f
+                            val target = (player.time + if (forward) 10_000L else -10_000L).coerceIn(0L, duration.toLong())
+                            player.time = target
+                            position = target.toFloat()
+                            gestureMessage = if (forward) "+10 detik" else "−10 detik"
+                        }
                     })
-                }.pointerInput(player, duration) {
+                }.pointerInput(player, duration, canSeek) {
                     var startX = 0f
                     var totalDx = 0f
                     var startTime = 0L
@@ -908,6 +913,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         onDrag = { change, amount ->
                             change.consume()
                             if (kotlin.math.abs(amount.x) > kotlin.math.abs(amount.y) || dragging) {
+                                if (!canSeek || duration <= 0f) return@detectDragGestures
                                 dragging = true
                                 totalDx += amount.x
                                 val target = (startTime + (totalDx * 80f).toLong()).coerceIn(0L, duration.toLong().coerceAtLeast(0L))
@@ -946,10 +952,11 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().background(Color(0xCC101010)).padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Slider(
+                enabled = canSeek && duration > 0f,
                 value = if (duration > 0f) position.coerceIn(0f, duration) else 0f,
                 onValueChange = { dragging = true; position = it },
                 onValueChangeFinished = {
-                    if (duration > 0f) {
+                    if (canSeek && duration > 0f) {
                         player.time = position.toLong()
                         savePlaybackRecord(playbackPrefs, uriText, title, position.toLong())
                     }
