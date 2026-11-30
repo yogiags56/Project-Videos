@@ -191,3 +191,11 @@ Extracted track matching into `TrackRestorationPolicy.kt`. Saved track names are
 Commits: `985223c1` (policy), `047e46aa` (tests), `88c870ff` (player integration).
 
 The current player discovers tracks through its existing polling loop. Validation against actual LibVLC event timing and providers is still required; no claim is made that every streaming source exposes stable track names or immediate track lists.
+
+## Phase 3.9.23 — player state recovery and stale callback protection
+
+Added `PlayerStateRecoveryPolicy.kt` and seven unit tests. `VideoPlayerScreen` now binds the LibVLC event listener to the current retry/media generation and checks the generation plus native-release gate inside the dispatched UI coroutine. Queued callbacks from an older generation or after resource teardown are ignored. On a lifecycle background pause, the player captures a recovery snapshot (generation, observable playback state, position, and whether it was playing). Foreground recovery resumes only when the snapshot still belongs to the active generation, playback was previously active/buffering, audio focus is granted, and the app is not in PiP. Reconnect delayed seeks use a bounded position helper to avoid seeking beyond the new media duration.
+
+Commits: `009d4594` (policy), `2002a10a` (tests), `b03ef974` (listener/lifecycle integration), `99025482` (seek bounds).
+
+This is in-process lifecycle recovery, not a guarantee of seamless process-death restoration. The snapshot position is retained as recovery context; the same native player instance is paused/resumed across ordinary background transitions, so foreground recovery does not force a redundant seek. Process recreation still relies on persisted resume position. Real-device validation is required for PiP, focus loss, event queue ordering, and reconnect behavior.
