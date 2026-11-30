@@ -173,4 +173,5 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Background resume intent is now retained if audio focus is denied, rather than being cleared before playback actually resumes.
 - Added six JUnit tests covering normal background pause, already-paused playback, PiP continuity, focus-granted resume, focus-denied retention, and no-op resume.
 - Commits: `2afd3817`, `bfcca4e8`, `0be1464b`.
-- CI and device lifecycle validation are pending; no native leak-free claim is made.
+- Phase 3.9.11: delayed reconnect seek is stored as a Job, cancelled before a subsequent retry and before player teardown, and checks coroutine activity before native player access. Source commit: `a6f29680`.
+- CI for the latest reconnect cancellation change and device lifecycle validation are pending; no native leak-free claim is made.
