@@ -20,16 +20,16 @@ class VideoLibraryRepository(context: Context) {
             add(MediaStore.Video.Media.DURATION)
             add(MediaStore.Video.Media.SIZE)
             add(MediaStore.Video.Media.DATE_ADDED)
+            add(MediaStore.Video.Media.MIME_TYPE)
+            add(MediaStore.Video.Media.WIDTH)
+            add(MediaStore.Video.Media.HEIGHT)
             if (modernAndroid) add(MediaStore.Video.Media.RELATIVE_PATH)
             else add(MediaStore.Video.Media.DATA)
         }.toTypedArray()
 
         val videos = mutableListOf<VideoItem>()
         resolver.query(
-            collection,
-            projection,
-            null,
-            null,
+            collection, projection, null, null,
             MediaStore.Video.Media.DATE_ADDED + " DESC"
         )?.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
@@ -37,12 +37,12 @@ class VideoLibraryRepository(context: Context) {
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
             val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
             val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
-            val pathColumnName = if (modernAndroid) {
-                MediaStore.Video.Media.RELATIVE_PATH
-            } else {
-                MediaStore.Video.Media.DATA
-            }
-            val pathCol = cursor.getColumnIndexOrThrow(pathColumnName)
+            val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE)
+            val widthCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
+            val heightCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
+            val pathName = if (modernAndroid) MediaStore.Video.Media.RELATIVE_PATH
+                else MediaStore.Video.Media.DATA
+            val pathCol = cursor.getColumnIndexOrThrow(pathName)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
@@ -59,7 +59,10 @@ class VideoLibraryRepository(context: Context) {
                     durationMs = cursor.getLong(durationCol),
                     sizeBytes = cursor.getLong(sizeCol),
                     dateAddedSeconds = cursor.getLong(dateCol),
-                    folderPath = folderPath
+                    folderPath = folderPath,
+                    mimeType = cursor.getString(mimeCol) ?: "video/*",
+                    width = cursor.getInt(widthCol),
+                    height = cursor.getInt(heightCol)
                 )
             }
         }
