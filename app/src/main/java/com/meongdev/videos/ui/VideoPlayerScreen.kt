@@ -418,32 +418,46 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         }
         resumeAfterFocusLoss = false
     }
+    val subtitlePreferenceKey = remember(uriText) { playbackPositionKey(uriText).replace("position_sha256_", "external_subtitle_uri_sha256_") }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { subtitleUri ->
         if (subtitleUri != null) {
-            val persisted = runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    subtitleUri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-                true
-            }.getOrDefault(false)
             val added = runCatching {
                 player.addSlave(IMedia.Slave.Type.Subtitle, subtitleUri, true)
             }.getOrDefault(false)
+            val persisted = if (added) runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    subtitleUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                context.contentResolver.persistedUriPermissions.any {
+                    it.uri == subtitleUri && it.isReadPermission
+                }
+            }.getOrDefault(false) else false
             if (added && persisted) {
+                val previousUriText = playbackPrefs.getString(subtitlePreferenceKey, null)
                 playbackPrefs.edit()
-                    .putString("external_subtitle_uri_${uriText.hashCode()}", subtitleUri.toString())
+                    .putString(subtitlePreferenceKey, subtitleUri.toString())
+                    .remove("external_subtitle_uri_${uriText.hashCode()}")
                     .apply()
+                if (shouldReleaseReplacedSubtitleGrant(
+                        previousUri = previousUriText,
+                        replacementUri = subtitleUri.toString(),
+                        replacementAccepted = added,
+                        replacementPersisted = persisted
+                    )) {
+                    previousUriText?.let { oldText ->
+                        runCatching { releasePersistedSubtitlePermission(context, Uri.parse(oldText)) }
+                    }
+                }
                 externalSubtitleRestored = true
                 externalSubtitleMessage = "Subtitle eksternal dimuat dan akan diingat untuk video ini."
             } else if (added) {
-                // The provider granted temporary access only; do not save a URI that
-                // cannot reliably be reopened after the process is recreated.
-                externalSubtitleMessage = "Subtitle dimuat untuk sesi ini, tetapi penyedia file tidak mengizinkan akses permanen."
+                // Keep the old persisted subtitle reference and grant: this replacement
+                // works only for the current picker session and cannot survive process death.
+                externalSubtitleMessage = "Subtitle dimuat untuk sesi ini, tetapi akses permanen tidak tersedia. Subtitle tersimpan sebelumnya tetap dipertahankan."
                 externalSubtitleRestored = true
             } else {
                 externalSubtitleMessage = "Subtitle tidak dapat dimuat. Pastikan format file didukung."
-                // Do not retain a document permission when LibVLC rejected the subtitle.
                 releasePersistedSubtitlePermission(context, subtitleUri)
             }
         }
@@ -729,7 +743,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 audioTrackSelectionRestored = true
             }
             if (!externalSubtitleRestored && (player.isPlaying || length > 0L)) {
-                val savedExternalUri = playbackPrefs.getString("external_subtitle_uri_${uriText.hashCode()}", null)
+                val savedExternalUri = playbackPrefs.getString(subtitlePreferenceKey, null)
+                    ?: playbackPrefs.getString("external_subtitle_uri_${uriText.hashCode()}", null)
                 if (!savedExternalUri.isNullOrBlank()) {
                     val savedUri = runCatching { Uri.parse(savedExternalUri) }.getOrNull()
                     if (savedUri != null) {
@@ -737,7 +752,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             player.addSlave(IMedia.Slave.Type.Subtitle, savedUri, true)
                         }.getOrDefault(false)
                         if (!restored) {
-                            playbackPrefs.edit().remove("external_subtitle_uri_${uriText.hashCode()}").apply()
+                            playbackPrefs.edit().remove(subtitlePreferenceKey)
+                            .remove("external_subtitle_uri_${uriText.hashCode()}").apply()
                             releasePersistedSubtitlePermission(context, savedUri)
                             externalSubtitleMessage = "Subtitle eksternal tidak dapat dipulihkan. Pilih ulang file subtitle."
                         }
@@ -1170,13 +1186,15 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                 "application/octet-stream"    // providers with generic MIME metadata
                             )
                         ) })
-                        playbackPrefs.getString("external_subtitle_uri_${uriText.hashCode()}", null)?.let { savedUriText ->
+                        (playbackPrefs.getString(subtitlePreferenceKey, null)
+                            ?: playbackPrefs.getString("external_subtitle_uri_${uriText.hashCode()}", null))?.let { savedUriText ->
                             DropdownMenuItem(
                                 text = { Text("Hapus subtitle eksternal tersimpan") },
                                 onClick = {
                                     val savedUri = runCatching { Uri.parse(savedUriText) }.getOrNull()
                                     if (savedUri != null) releasePersistedSubtitlePermission(context, savedUri)
-                                    playbackPrefs.edit().remove("external_subtitle_uri_${uriText.hashCode()}").apply()
+                                    playbackPrefs.edit().remove(subtitlePreferenceKey)
+                                        .remove("external_subtitle_uri_${uriText.hashCode()}").apply()
                                     externalSubtitleRestored = true
                                     externalSubtitleMessage = "Referensi subtitle eksternal dihapus."
                                     subtitleMenu = false
