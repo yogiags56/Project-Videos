@@ -175,3 +175,11 @@ Added seven pure policy tests for stable keys, media isolation, namespace isolat
 Commits: `255f3361` (policy), `44d69452` (tests), `0cd1eb50` (player integration).
 
 Device validation remains required for settings restoration, migration of existing installs, and ensuring settings remain isolated across different videos. The migration currently targets SharedPreferences primitive types used by this player; it does not change global app settings or library metadata.
+
+## Phase 3.9.21 — playback checkpoint reliability and write amplification
+
+Audit found the 2-second playback checkpoint called the full `savePlaybackRecord()` routine, which also parsed/rebuilt recent-video JSON and rewrote last-video URI/title metadata on every tick. Added `savePlaybackPosition()` to write only the canonical SHA-256 position key and remove its legacy position key. The periodic loop now gates writes through `shouldWritePlaybackCheckpoint()` and uses the lightweight position-only writer. Full history metadata remains updated on meaningful transitions (pause, end, lifecycle stop, disposal). Added four unit tests for interval boundaries, reversed/invalid elapsed clock, non-positive interval, and custom intervals.
+
+Commits: `e9a2d650` (policy), `447305fe` (tests), `ca66765b` (integration).
+
+This reduces unnecessary preference writes but does not make `SharedPreferences.apply()` synchronously durable. Android process-death behavior and actual persistence latency still require device testing; abrupt force-stop cannot be guaranteed to preserve the last few seconds of progress.
