@@ -302,6 +302,15 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             }
         }
     }
+    LaunchedEffect(uriText, playing) {
+        if (playing) {
+            // Only reset the retry budget after playback has remained stable.
+            // Resetting immediately on the Playing event can create an endless retry loop.
+            delay(15_000)
+            if (playing) automaticReconnectAttempts = 0
+        }
+    }
+
     LaunchedEffect(uriText, networkAvailable, playerError) {
         val isNetworkStream = uri.scheme.equals("http", true) || uri.scheme.equals("https", true)
         val isNetworkPlaybackError = playerError?.startsWith("Streaming gagal.") == true
@@ -462,7 +471,6 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             opening = false
                             buffering = false
                             bufferingPercent = 100f
-                            automaticReconnectAttempts = 0
                             automaticReconnectPending = false
                             playerError = null
                         }
