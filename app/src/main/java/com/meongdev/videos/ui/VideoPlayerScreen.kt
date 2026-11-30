@@ -1,0 +1,139 @@
+package com.meongdev.videos.ui
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
+import org.videolan.libvlc.LibVLC
+import org.videolan.libvlc.Media
+import org.videolan.libvlc.MediaPlayer
+import org.videolan.libvlc.util.VLCVideoLayout
+
+@Composable
+fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val uri = remember(uriText) { Uri.parse(uriText) }
+    val libVlc = remember { LibVLC(context, arrayListOf("--no-drop-late-frames", "--no-skip-frames")) }
+    val player = remember(libVlc) { MediaPlayer(libVlc) }
+    var playing by remember { mutableStateOf(false) }
+    var duration by remember { mutableStateOf(0f) }
+    var position by remember { mutableStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+
+    DisposableEffect(player) {
+        onDispose {
+            runCatching { player.stop() }
+            runCatching { player.detachViews() }
+            runCatching { player.release() }
+            runCatching { libVlc.release() }
+        }
+    }
+
+    LaunchedEffect(player) {
+        while (true) {
+            playing = player.isPlaying
+            val length = player.length.coerceAtLeast(0L)
+            if (length > 0L) duration = length.toFloat()
+            if (!dragging) position = player.time.coerceAtLeast(0L).toFloat()
+            delay(400)
+        }
+    }
+
+    BackHandler(onBack = onBack)
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().background(Color(0xCC101010)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+            }
+            Text(title, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+        }
+
+        AndroidView(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            factory = { viewContext ->
+                VLCVideoLayout(viewContext).also { layout ->
+                    player.attachViews(layout, null, false, false)
+                    val media = Media(libVlc, uri)
+                    player.media = media
+                    media.release()
+                    player.play()
+                }
+            },
+            onRelease = { runCatching { player.detachViews() } }
+        )
+
+        Column(
+            modifier = Modifier.fillMaxWidth().background(Color(0xCC101010)).padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Slider(
+                value = if (duration > 0f) position.coerceIn(0f, duration) else 0f,
+                onValueChange = { dragging = true; position = it },
+                onValueChangeFinished = {
+                    if (duration > 0f) player.time = position.toLong()
+                    dragging = false
+                },
+                valueRange = 0f..(duration.coerceAtLeast(1f))
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(formatPlayerTime(position.toLong()), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
+                    Icon(
+                        if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (playing) "Jeda" else "Putar",
+                        tint = Color.White
+                    )
+                }
+                Text(formatPlayerTime(duration.toLong()), color = Color.White, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+private fun formatPlayerTime(milliseconds: Long): String {
+    val totalSeconds = (milliseconds / 1000L).coerceAtLeast(0L)
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%02d:%02d".format(minutes, seconds)
+}
