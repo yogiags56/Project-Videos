@@ -209,3 +209,11 @@ The recent-history update previously performed a read/modify/write of `recent_vi
 Commits: `c72050f4` (policy), `4be3626d` (tests), `ee689e1f` (writer integration), `4ca11990` and `38447693` (policy/test cleanup).
 
 Limitations: `SharedPreferences.apply()` remains asynchronous; the monitor is process-local and does not coordinate multiple Android processes. It also cannot determine that a position sampled earlier is stale if that write is submitted later. Do not treat this as a guarantee against force-stop/process death. CI and real-device race/process-death tests remain pending.
+
+## Phase 3.9.25 — stale playback-position write protection
+
+Added `PlaybackPositionWriteSequencer`, issuing monotonically increasing tickets per media URI. A newer sampled position supersedes older pending writes; writers check the ticket before updating preferences and mark the ticket committed afterward. The 2-second checkpoint issues its ticket before sampling `player.safeResumePosition()`. Player-driven full-record saves use a helper that also issues the ticket before sampling. Ticket issuance is synchronized on the same process-wide persistence monitor as the commit path, preventing a new sample from being issued during an older write commit. Both position-only and full-record writes share the same per-URI sequencer. Four unit tests cover invalidation of pending older writes, ticket reuse, subsequent commits, and late stale submissions.
+
+Commits: `b366c49f` (sequencer), `81cb38ca` (tests), `6ad5576d` (writer integration), `baa0c4ea` (sample-before-ticket ordering), `7e57f8c9` (atomic issue/commit synchronization).
+
+Limitations: tickets coordinate writes within this application process only; they are not persisted across process death and do not coordinate another process. `SharedPreferences.apply()` remains asynchronous. A position that is newer in wall-clock playback time but is only sampled after a later callback has already issued a ticket cannot be recognized as older by this sequence alone; UI/player generation checks and device stress testing remain important. CI and physical-device validation are pending.
