@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Share
@@ -164,6 +165,11 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         videos.groupBy { it.folderPath }.map { (path, items) -> path to items.size }
             .sortedBy { it.first.lowercase() }
     }
+    val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", android.content.Context.MODE_PRIVATE) }
+    val lastPlayedUri = playbackPrefs.getString("last_video_uri", null)
+    val lastPlayedVideo = remember(videos, lastPlayedUri) {
+        videos.firstOrNull { it.uri.toString() == lastPlayedUri }
+    }
 
     Scaffold(
         topBar = {
@@ -239,6 +245,26 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
+            if (selectedTab == 0 && lastPlayedVideo != null) {
+                Card(
+                    onClick = { onPlayVideo(lastPlayedVideo) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Column(Modifier.weight(1f)) {
+                            Text("Lanjutkan menonton", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Text(lastPlayedVideo.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
+                    }
+                }
+            }
             if (selectedTab != 1) {
                 OutlinedTextField(
                     value = search,
