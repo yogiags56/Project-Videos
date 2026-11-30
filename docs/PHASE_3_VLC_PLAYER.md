@@ -138,3 +138,13 @@
 - Playback is deliberately not resumed automatically after a headset disconnect, preventing unexpected audio from the phone speaker.
 - CI workflow [#46345698487](https://github.com/yogiags56/Project-Videos/actions/runs/46345698487) was running when this note was added.
 - Physical-device tests are required for wired headsets, Bluetooth A2DP disconnect, Bluetooth reconnect, and false-positive behavior.
+
+
+## Phase 3.6.6 — Playback recovery and continue watching
+
+- Commit `33eefe02` ensures the player persists the current position and last-video URI/title when the player screen is disposed, including a zero position so stale resume data is cleared.
+- Commit `0fc86e5e` adds a Continue Watching card to the Video Library when the last-played MediaStore item is still present in the indexed library.
+- The card reopens the selected video; existing player resume logic restores the saved position when media duration becomes available.
+- CI workflow [#46346086070](https://github.com/yogiags56/Project-Videos/actions/runs/46346086070) passed for the player persistence change.
+- CI workflow [#46346261096](https://github.com/yogiags56/Project-Videos/actions/runs/46346261096) was running after the library card change.
+- Recovery across process death is supported by app-private SharedPreferences persistence in principle, but must be verified by force-stop/relaunch and process recreation on a real device. If the content URI permission is revoked or the file disappears, the library card is intentionally not shown.
