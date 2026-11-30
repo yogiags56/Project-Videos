@@ -275,6 +275,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         MediaPlayer.Event.EndReached -> {
                             opening = false
                             buffering = false
+                            position = 0f
+                            savePlaybackRecord(playbackPrefs, uriText, title, 0L)
                         }
                         MediaPlayer.Event.EncounteredError -> {
                             opening = false
@@ -351,6 +353,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     if (savedPosition > 10_000L && savedPosition < length - 10_000L) {
                         player.time = savedPosition
                         position = savedPosition.toFloat()
+                    } else if (savedPosition >= length - 10_000L) {
+                        // A nearly completed item should replay from the beginning.
+                        playbackPrefs.edit().putLong(historyKey, 0L).apply()
+                        position = 0f
                     }
                     resumeRestored = true
                 }
