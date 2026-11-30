@@ -274,6 +274,13 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             playerError = null
             runCatching {
                 player.stop()
+                // Rebuilding LibVLC media drops per-media subtitle state.
+                // Re-arm restoration so the existing polling effect reapplies it.
+                subtitleSelectionRestored = false
+                subtitleDelayRestored = false
+                externalSubtitleRestored = false
+                audioTracks = emptyList()
+                subtitleTracks = emptyList()
                 val retryMedia = Media(libVlc, uri)
                 try {
                     retryMedia.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
