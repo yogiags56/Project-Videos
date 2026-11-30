@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
@@ -75,6 +76,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val libVlc = remember { LibVLC(context, arrayListOf("--no-drop-late-frames", "--no-skip-frames")) }
     val player = remember(libVlc) { MediaPlayer(libVlc) }
     var playing by remember { mutableStateOf(false) }
+    var opening by remember { mutableStateOf(true) }
+    var playerError by remember { mutableStateOf<String?>(null) }
     var duration by remember { mutableStateOf(0f) }
     var position by remember { mutableStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
@@ -136,8 +139,19 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     }
 
     LaunchedEffect(player) {
+        var openingChecks = 0
         while (true) {
             playing = player.isPlaying
+            if (player.isPlaying || player.length > 0L) {
+                opening = false
+                playerError = null
+            } else if (opening) {
+                openingChecks++
+                if (openingChecks >= 40 && playerError == null) {
+                    opening = false
+                    playerError = "Video belum dapat dimulai. Periksa file atau format video."
+                }
+            }
             val length = player.length.coerceAtLeast(0L)
             if (length > 0L) {
                 duration = length.toFloat()
@@ -216,15 +230,36 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 modifier = if (aspectRatio == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(aspectRatio!!),
                 factory = { viewContext ->
                     VLCVideoLayout(viewContext).also { layout ->
-                        player.attachViews(layout, null, false, false)
-                        val media = Media(libVlc, uri)
-                        player.media = media
-                        media.release()
-                        player.play()
+                        runCatching {
+                            player.attachViews(layout, null, false, false)
+                            val media = Media(libVlc, uri)
+                            try {
+                                player.media = media
+                            } finally {
+                                media.release()
+                            }
+                            player.play()
+                            opening = true
+                            playerError = null
+                        }.onFailure { error ->
+                            opening = false
+                            playerError = error.localizedMessage ?: "Tidak dapat membuka video."
+                        }
                     }
                 },
                 onRelease = { runCatching { player.detachViews() } }
             )
+            if (opening && playerError == null) {
+                CircularProgressIndicator(color = Color.White)
+            }
+            if (playerError != null) {
+                Text(
+                    playerError!!,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.align(Alignment.Center).background(Color(0xCC101010), RoundedCornerShape(16.dp)).padding(20.dp)
+                )
+            }
             Box(
                 modifier = Modifier.fillMaxSize().pointerInput(player, duration) {
                     detectTapGestures(onDoubleTap = { offset ->
