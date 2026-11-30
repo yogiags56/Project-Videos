@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Subtitles
@@ -57,6 +58,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     var speedMenu by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableStateOf(1.0f) }
+    var audioMenu by remember { mutableStateOf(false) }
+    var subtitleMenu by remember { mutableStateOf(false) }
+    var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
+    var subtitleTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { subtitleUri ->
         if (subtitleUri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(subtitleUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -78,6 +83,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             playing = player.isPlaying
             val length = player.length.coerceAtLeast(0L)
             if (length > 0L) duration = length.toFloat()
+            if (player.isPlaying || length > 0L) {
+                audioTracks = runCatching { player.audioTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
+                subtitleTracks = runCatching { player.spuTracks?.toList() ?: emptyList() }.getOrDefault(emptyList())
+            }
             if (!dragging) position = player.time.coerceAtLeast(0L).toFloat()
             delay(400)
         }
@@ -146,15 +155,34 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box {
+                    IconButton(onClick = { audioMenu = true }) { Icon(Icons.Rounded.Headphones, contentDescription = "Audio track", tint = Color.White) }
+                    DropdownMenu(expanded = audioMenu, onDismissRequest = { audioMenu = false }) {
+                        if (audioTracks.isEmpty()) {
+                            DropdownMenuItem(text = { Text("Audio track tidak tersedia") }, onClick = { audioMenu = false }, enabled = false)
+                        } else {
+                            audioTracks.filter { it.id >= 0 }.forEach { track ->
+                                DropdownMenuItem(text = { Text(track.name ?: "Audio ${track.id}") }, onClick = { player.setAudioTrack(track.id); audioMenu = false })
+                            }
+                        }
+                    }
+                }
+                Box {
+                    IconButton(onClick = { subtitleMenu = true }) { Icon(Icons.Rounded.Subtitles, contentDescription = "Subtitle", tint = Color.White) }
+                    DropdownMenu(expanded = subtitleMenu, onDismissRequest = { subtitleMenu = false }) {
+                        DropdownMenuItem(text = { Text("Nonaktifkan subtitle") }, onClick = { player.setSpuTrack(-1); subtitleMenu = false })
+                        subtitleTracks.filter { it.id >= 0 }.forEach { track ->
+                            DropdownMenuItem(text = { Text(track.name ?: "Subtitle ${track.id}") }, onClick = { player.setSpuTrack(track.id); subtitleMenu = false })
+                        }
+                        DropdownMenuItem(text = { Text("Muat file subtitle…") }, onClick = { subtitleMenu = false; subtitlePicker.launch(arrayOf("application/x-subrip", "text/*", "application/octet-stream")) })
+                    }
+                }
+                Box {
                     IconButton(onClick = { speedMenu = true }) { Icon(Icons.Rounded.Speed, contentDescription = "Kecepatan", tint = Color.White) }
                     DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
                         listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { rate ->
                             DropdownMenuItem(text = { Text("${rate}x") }, onClick = { playbackSpeed = rate; player.rate = rate; speedMenu = false })
                         }
                     }
-                }
-                IconButton(onClick = { subtitlePicker.launch(arrayOf("application/x-subrip", "text/*", "application/octet-stream")) }) {
-                    Icon(Icons.Rounded.Subtitles, contentDescription = "Pilih subtitle", tint = Color.White)
                 }
             }
         }
