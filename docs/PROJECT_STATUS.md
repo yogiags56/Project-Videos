@@ -204,3 +204,5 @@ The project owner confirmed the first debug APK installs and runs normally on th
 
 - Phase 3.9.23: added generation-aware callback acceptance and lifecycle recovery snapshots. LibVLC events queued by an older retry/media generation are ignored, and callbacks after native resource release are rejected. Background recovery resumes only if the snapshot was actively playing/buffering, the media generation still matches, audio focus is granted, and the app is not in PiP. Reconnect seek positions are clamped to valid media duration. Added seven unit tests. Commits: `009d4594`, `2002a10a`, `b03ef974`, `99025482`.
 - CI and device validation for callback ordering, background/foreground transitions, PiP, audio focus, process recreation, and real streaming reconnect remain pending.
+
+- Follow-up hardening: lifecycle observer now reads the latest Compose playback state and retry generation through `rememberUpdatedState`, avoiding stale values captured when the observer was first registered. Commit: `7776c6a3`.
