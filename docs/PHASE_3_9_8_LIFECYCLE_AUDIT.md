@@ -248,6 +248,13 @@ Expanded `BoundedPlaybackPositionWriteRegistryTest` with three concurrent tests 
 - Eight workers churn 3,200 distinct URIs against a 32-entry registry; capacity is asserted throughout the run.
 - Eight workers interleave issue/check/commit operations across 16 URIs; stale commits are accepted only as rejected outcomes, and each URI's final highest ticket is either already committed or remains the only committable ticket.
 
-Test source commit: `dc1941fe`. These are deterministic concurrency regression tests, not a claim of physical-device stress validation. GitHub Actions run `46665692837` was queued at the time of this note; await its result before marking the test suite green.
+Test source commit: `dc1941fe`. GitHub Actions run `46665692837` completed successfully, including unit tests, debug APK assembly, and artifact upload. The documentation-only follow-up run `46665773672` also completed successfully. These are deterministic concurrency regression tests and CI build evidence, not a claim of physical-device stress validation.
 
 CI history note: an intermediate cleanup commit `b7ed6ff1` failed unit-test compilation because the old test file still referenced the removed sequencer after its production source was deleted in a separate commit. The following cleanup commit removed that obsolete test, and workflow `46529513516` completed successfully on `ec28688d`. Future multi-file removals should be performed in one atomic Git tree/commit to avoid transient broken commits.
+
+
+## Phase 3.9.29 — native player teardown concurrency coverage
+
+Extended `NativeResourceLifecycleTest` with a 32-worker simultaneous teardown race. All workers wait behind a shared start barrier and attempt to claim the same per-player-pair `AtomicBoolean` release gate; the test asserts exactly one winner. Added a 1,000-pair isolation check to ensure each fresh player-pair gate can be claimed once and cannot be claimed a second time.
+
+Test source commit: `a4229354`. This strengthens the pure ownership-policy regression suite. It does not instantiate LibVLC/MediaPlayer, measure native allocations, or prove Android lifecycle behavior. CI for this commit must complete before marking the new tests green; repeated URI switching, activity recreation, PiP transitions, and native resource monitoring still require emulator/physical-device instrumentation.
