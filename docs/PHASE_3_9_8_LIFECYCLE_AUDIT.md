@@ -239,3 +239,15 @@ Validation limits: this is source integration plus unit-test source coverage; no
 ### Phase 3.9.27 cleanup note
 
 Removed the superseded unbounded `PlaybackPositionWriteSequencer` implementation and its four-test suite after the player switched to the bounded registry. The seven bounded-registry tests are now the relevant regression suite. Removal commits: `b7ed6ff1` and `9ee5e552`.
+
+## Phase 3.9.28 — concurrent registry stress coverage
+
+Expanded `BoundedPlaybackPositionWriteRegistryTest` with three concurrent tests using coordinated worker start barriers and bounded future timeouts:
+
+- Eight workers issue 4,000 tickets against one URI; only the globally highest ticket remains committable.
+- Eight workers churn 3,200 distinct URIs against a 32-entry registry; capacity is asserted throughout the run.
+- Eight workers interleave issue/check/commit operations across 16 URIs; stale commits are accepted only as rejected outcomes, and each URI's final highest ticket is either already committed or remains the only committable ticket.
+
+Test source commit: `dc1941fe`. These are deterministic concurrency regression tests, not a claim of physical-device stress validation. GitHub Actions run `46665692837` was queued at the time of this note; await its result before marking the test suite green.
+
+CI history note: an intermediate cleanup commit `b7ed6ff1` failed unit-test compilation because the old test file still referenced the removed sequencer after its production source was deleted in a separate commit. The following cleanup commit removed that obsolete test, and workflow `46529513516` completed successfully on `ec28688d`. Future multi-file removals should be performed in one atomic Git tree/commit to avoid transient broken commits.
