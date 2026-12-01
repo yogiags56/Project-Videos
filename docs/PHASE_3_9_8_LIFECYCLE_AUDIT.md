@@ -258,3 +258,10 @@ CI history note: an intermediate cleanup commit `b7ed6ff1` failed unit-test comp
 Extended `NativeResourceLifecycleTest` with a 32-worker simultaneous teardown race. All workers wait behind a shared start barrier and attempt to claim the same per-player-pair `AtomicBoolean` release gate; the test asserts exactly one winner. Added a 1,000-pair isolation check to ensure each fresh player-pair gate can be claimed once and cannot be claimed a second time.
 
 Test source commit: `a4229354`. This strengthens the pure ownership-policy regression suite. It does not instantiate LibVLC/MediaPlayer, measure native allocations, or prove Android lifecycle behavior. CI for this commit must complete before marking the new tests green; repeated URI switching, activity recreation, PiP transitions, and native resource monitoring still require emulator/physical-device instrumentation.
+
+
+## Phase 3.9.30 — playback recovery state-matrix coverage
+
+Expanded `PlayerStateRecoveryPolicyTest` with a complete enum-state matrix for foreground recovery. Only snapshots in PLAYING or BUFFERING may resume when generation, audio focus, and PiP conditions permit; IDLE, OPENING, PAUSED, ENDED, ERROR, STOPPED, and RELEASED must not resume. Added explicit negative coverage for snapshots whose `wasPlaying` flag is false, even when their recorded state is PLAYING or BUFFERING.
+
+Test source commit: `9654fe74`. This validates the pure recovery decision policy, not Android Activity recreation or native LibVLC behavior. CI must pass before this test addition is considered validated. The next device/instrumentation stage should exercise repeated media navigation, lifecycle recreation, PiP transitions, and native resource release on supported Android API levels.
