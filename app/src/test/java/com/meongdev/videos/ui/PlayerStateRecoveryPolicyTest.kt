@@ -40,6 +40,38 @@ class PlayerStateRecoveryPolicyTest {
         assertFalse(shouldResumeRecoveredPlayback(snapshot(), 4, true, true))
     }
 
+    @Test fun recoveryStateMatrixOnlyResumesPlayingOrBufferingSnapshots() {
+        val resumableStates = setOf(
+            PlayerPlaybackState.PLAYING,
+            PlayerPlaybackState.BUFFERING
+        )
+        PlayerPlaybackState.values().forEach { state ->
+            assertEquals(
+                "Unexpected recovery decision for state $state",
+                state in resumableStates,
+                shouldResumeRecoveredPlayback(
+                    snapshot(state = state),
+                    currentGeneration = 4,
+                    audioFocusGranted = true,
+                    isInPictureInPictureMode = false
+                )
+            )
+        }
+    }
+
+    @Test fun recoveryNeverResumesWhenSnapshotSaysPlaybackWasNotActive() {
+        listOf(PlayerPlaybackState.PLAYING, PlayerPlaybackState.BUFFERING).forEach { state ->
+            assertFalse(
+                shouldResumeRecoveredPlayback(
+                    snapshot(state = state, wasPlaying = false),
+                    currentGeneration = 4,
+                    audioFocusGranted = true,
+                    isInPictureInPictureMode = false
+                )
+            )
+        }
+    }
+
     @Test fun clampsRecoveryPositionToValidDuration() {
         assertEquals(9_999L, normalizeRecoveryPosition(20_000L, 10_000L))
         assertEquals(0L, normalizeRecoveryPosition(-5L, 10_000L))
