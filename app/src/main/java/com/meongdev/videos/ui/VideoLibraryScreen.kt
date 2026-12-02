@@ -358,7 +358,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 else -> {
                     if (selectedTab == 0 && libraryMode == LibraryMode.FOLDERS) {
                         androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(visibleFolders, key = { it.first }) { (path, count) ->
+                            items(items = visibleFolders, key = { it.first }) { (path, count) ->
                                 Card(onClick = { selectedFolder = path; libraryMode = LibraryMode.VIDEOS; libraryPrefs.edit().putString("library_mode", "videos").apply() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                         Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -373,7 +373,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                         }
                     } else if (libraryLayout == LibraryLayout.GRID) {
                         LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 156.dp), contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(if (selectedTab == 2) recentVideos else visible, key = { it.id }) { video ->
+                            items(items = if (selectedTab == 2) recentVideos else visible, key = { it.id }) { video ->
                                 VideoCard(video = video, onPlay = { onPlayVideo(video) }, onDetails = { detailsVideo = video }, onShare = { shareVideo(context, video) }, onRename = { renameValue = video.name; renameVideo = video }, onDelete = { deleteVideo = video })
                             }
                         }
