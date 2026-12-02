@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
@@ -387,7 +386,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                         }
                     } else {
                         androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            gridItems(items = if (selectedTab == 2) recentVideos else visible, key = { it.id }) { video ->
+                            lazyItems(items = if (selectedTab == 2) recentVideos else visible, key = { it.id }) { video ->
                                 VideoListRow(video = video, onPlay = { onPlayVideo(video) }, onDetails = { detailsVideo = video }, onShare = { shareVideo(context, video) }, onRename = { renameValue = video.name; renameVideo = video }, onDelete = { deleteVideo = video })
                             }
                         }
