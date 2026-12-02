@@ -174,6 +174,12 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         videos.groupBy { it.folderPath }.map { (path, items) -> path to items.size }
             .sortedBy { it.first.lowercase() }
     }
+    val visibleFolders = remember(folders, includedFolderPaths, search) {
+        folders.filter { (path, _) ->
+            (includedFolderPaths == null || includedFolderPaths.contains(path)) &&
+                (search.isBlank() || path.substringAfterLast('/').contains(search, ignoreCase = true) || path.contains(search, ignoreCase = true))
+        }
+    }
     val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", android.content.Context.MODE_PRIVATE) }
     var historyRevision by remember { mutableIntStateOf(0) }
     val recentUris = remember(videos, historyRevision) {
@@ -351,7 +357,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 else -> {
                     if (selectedTab == 0 && libraryMode == LibraryMode.FOLDERS) {
                         androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(folders, key = { it.first }) { (path, count) ->
+                            items(visibleFolders, key = { it.first }) { (path, count) ->
                                 Card(onClick = { selectedFolder = path; libraryMode = LibraryMode.VIDEOS; libraryPrefs.edit().putString("library_mode", "videos").apply() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                         Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
