@@ -183,14 +183,16 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                             when {
                                 selectedFolder != null -> selectedFolder!!.substringAfterLast('/')
                                 selectedTab == 1 -> "Folder"
-                                selectedTab == 2 -> "Riwayat tonton"
+                                selectedTab == 2 -> "Pengaturan"
+                                selectedTab == 3 -> "Riwayat tonton"
                                 else -> "Videos"
                             }
                         )
                         Text(
                             when {
                                 selectedTab == 1 -> "${folders.size} folder"
-                                selectedTab == 2 -> "${recentVideos.size} video dalam riwayat"
+                                selectedTab == 2 -> "Preferensi aplikasi"
+                                selectedTab == 3 -> "${recentVideos.size} video dalam riwayat"
                                 else -> "${visible.size} video"
                             },
                             style = MaterialTheme.typography.labelMedium,
@@ -206,7 +208,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                     }
                 },
                 actions = {
-                    if (selectedTab != 1) {
+                    if (selectedTab == 0) {
                         Box {
                             IconButton(onClick = { menuOpen = true }) {
                                 Icon(Icons.Rounded.Sort, contentDescription = "Urutkan")
@@ -220,6 +222,9 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                                 }
                             }
                         }
+                    }
+                    IconButton(onClick = { selectedTab = 3; selectedFolder = null }) {
+                        Icon(Icons.Rounded.History, contentDescription = "Riwayat tonton")
                     }
                 }
             )
@@ -241,8 +246,8 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2; selectedFolder = null },
-                    icon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null) },
-                    label = { Text("Riwayat") }
+                    icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                    label = { Text("Pengaturan") }
                 )
             }
         }
@@ -267,6 +272,9 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                     CircularProgressIndicator()
                 }
                 selectedTab == 2 -> {
+                    SettingsScreen(folders = folders, onBackToVideos = { selectedTab = 0 })
+                }
+                selectedTab == 3 -> {
                     if (recentVideos.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
