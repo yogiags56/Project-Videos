@@ -195,7 +195,7 @@ private fun createLibVlcMedia(context: Context, libVlc: LibVLC, uri: Uri): Media
         val descriptor = context.contentResolver.openAssetFileDescriptor(uri, "r")
             ?: throw java.io.FileNotFoundException("Penyedia video tidak memberikan file descriptor.")
         return descriptor.use { assetFileDescriptor ->
-            Media(libVlc, assetFileDescriptor)
+            Media(libVlc, assetFileDescriptor.fileDescriptor)
         }
     }
     return Media(libVlc, uri)
