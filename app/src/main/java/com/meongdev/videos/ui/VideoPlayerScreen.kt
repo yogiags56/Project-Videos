@@ -473,9 +473,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         }
     }
 
-    // A generation token invalidates delayed retries when URI, network, playback, or error state changes.
+    // LaunchedEffect cancellation handles ordinary state changes. The generation token
+    // changes only for explicit media retries/teardown, so player callbacks remain attached
+    // across Opening -> Buffering -> Playing transitions.
     LaunchedEffect(uriText, networkAvailable, playerError, playing, playerState) {
-        retryGeneration += 1
         val requestGeneration = retryGeneration
         val isNetworkStream = uri.scheme.equals("http", true) || uri.scheme.equals("https", true)
         val errorInfo = if (playerError == null) null else classifyPlaybackError(
