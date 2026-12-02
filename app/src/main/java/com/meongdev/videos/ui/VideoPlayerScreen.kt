@@ -10,6 +10,8 @@ import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Rational
 import android.util.Log
@@ -360,6 +362,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiScope = rememberCoroutineScope()
+    // LibVLC dispatches native events off the Compose lifecycle. Post UI updates to
+    // the main thread without launching work in a composition-owned coroutine scope.
+    val playerEventHandler = remember { Handler(Looper.getMainLooper()) }
     // Keep the delayed seek job scoped to this media identity and cancel it before retry/teardown.
     var reconnectSeekJob by remember(uriText) { mutableStateOf<Job?>(null) }
     var recoverySnapshot by remember(uriText) { mutableStateOf<PlayerRecoverySnapshot?>(null) }
@@ -692,12 +697,12 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         val listenerGeneration = retryGeneration
         val listener = MediaPlayer.EventListener { event ->
             if (event != null) {
-                uiScope.launch {
+                playerEventHandler.post {
                     if (!shouldAcceptPlayerCallback(
                             callbackGeneration = listenerGeneration,
                             currentGeneration = retryGeneration,
                             resourcesReleased = nativeReleaseGate.get()
-                        )) return@launch
+                        )) return@post
                     when (event.type) {
                         MediaPlayer.Event.Opening -> {
                             Log.i("ProjectVideosPlayer", "LibVLC opening media")
