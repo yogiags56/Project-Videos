@@ -276,6 +276,12 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                     shape = RoundedCornerShape(24.dp)
                 )
             }
+            if (selectedTab == 0) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssistChip(onClick = { libraryMode = LibraryMode.VIDEOS; selectedFolder = null; libraryPrefs.edit().putString("library_mode", "videos").apply() }, label = { Text("Video") }, leadingIcon = { Icon(Icons.Rounded.VideoLibrary, contentDescription = null) })
+                    AssistChip(onClick = { libraryMode = LibraryMode.FOLDERS; selectedFolder = null; libraryPrefs.edit().putString("library_mode", "folders").apply() }, label = { Text("Folder") }, leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) })
+                }
+            }
             when {
                 !granted -> PermissionState(denied) {
                     permissionLauncher.launch(requestedVideoPermissions())
@@ -283,7 +289,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                selectedTab == 2 -> {
+                selectedTab == 1 -> {
                     SettingsScreen(folders = folders, onBackToVideos = { selectedTab = 0 })
                 }
                 selectedTab == 2 -> {
@@ -328,57 +334,11 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                         }
                     }
                 }
-                selectedTab == 0 && libraryMode == LibraryMode.FOLDERS -> {
-                    if (folders.isEmpty()) {
-                        EmptyState(false) {}
-                    } else {
-                        androidx.compose.foundation.lazy.LazyColumn(
-                            contentPadding = PaddingValues(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(folders.size) { index ->
-                                val (path, count) = folders[index]
-                                Card(
-                                    onClick = { selectedFolder = path; libraryMode = LibraryMode.VIDEOS; libraryPrefs.edit().putString("library_mode", "videos").apply() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(20.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                                    )
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.Folder,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(32.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                        Column(Modifier.weight(1f)) {
-                                            Text(path.substringAfterLast('/').ifBlank { "Penyimpanan" }, style = MaterialTheme.typography.titleMedium)
-                                            Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        Text("$count video", style = MaterialTheme.typography.labelMedium)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
                 selectedTab == 0 && visible.isEmpty() -> EmptyState(videos.isNotEmpty()) {
                     selectedFolder = null
                     search = ""
                 }
                 else -> {
-                    if (selectedTab == 0) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AssistChip(onClick = { libraryMode = LibraryMode.VIDEOS; selectedFolder = null; libraryPrefs.edit().putString("library_mode", "videos").apply() }, label = { Text("Video") }, leadingIcon = { Icon(Icons.Rounded.VideoLibrary, contentDescription = null) })
-                            AssistChip(onClick = { libraryMode = LibraryMode.FOLDERS; selectedFolder = null; libraryPrefs.edit().putString("library_mode", "folders").apply() }, label = { Text("Folder") }, leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) })
-                        }
-                    }
                     if (selectedTab == 0 && libraryMode == LibraryMode.FOLDERS) {
                         androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(folders, key = { it.first }) { (path, count) ->
