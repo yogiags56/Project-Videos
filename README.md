@@ -14,9 +14,10 @@ Android-native video manager and video player powered by LibVLC.
 ## Scope
 ### Video Manager
 - Discover local videos through Android MediaStore
-- Video thumbnails, folders, search, and sorting
+- Unified Videos library with Video/Folder modes, grid/list layouts, folder visibility filters, thumbnails, search, and sorting
 - File metadata and file actions
-- Dedicated watch-history tab (separate from the main Videos tab); favorites are not part of the product UI
+- Watch history is opened from the Videos screen and is not a bottom-navigation tab; favorites are not part of the product UI
+- Folder visibility settings filter the library contents, folder browser, and watch history
 
 ### Video Player
 - Broad container/codec support through LibVLC
@@ -34,7 +35,7 @@ Android-native video manager and video player powered by LibVLC.
 7. **Phase 6 — Release:** license review, ABI/build validation, documentation, and release APK.
 
 ## Current status
-Phase 1 scaffold and the initial Phase 2 Video Manager implementation are committed. The project has CI coverage for unit tests and debug APK assembly; physical-device playback validation is still pending. See [project status](docs/PROJECT_STATUS.md) and [Phase 2 notes](docs/PHASE_2_VIDEO_MANAGER.md).
+Phase 1 scaffold and Phase 2 Video Manager implementation are committed. The latest library and launcher-icon changes are awaiting CI validation. The project has CI coverage for unit tests and debug APK assembly; physical-device playback validation is still pending. See [project status](docs/PROJECT_STATUS.md) and [Phase 2 notes](docs/PHASE_2_VIDEO_MANAGER.md).
 
 ## Repository as source of truth
 Track source code, design decisions, technical notes, validation results, and milestone status in this repository. Each meaningful development step should be committed so work can resume independently of chat history.
