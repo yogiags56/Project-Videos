@@ -70,7 +70,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -364,7 +363,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         activity?.requestedOrientation = playerOrientationPreference(context)
     }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val uiScope = rememberCoroutineScope()
+    val uiScope = remember(uriText) { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+    DisposableEffect(uiScope) { onDispose { uiScope.cancel() } }
     // LibVLC dispatches native events off the Compose lifecycle. Post UI updates to
     // the main thread without launching work in a composition-owned coroutine scope.
     val playerEventHandler = remember { Handler(Looper.getMainLooper()) }
