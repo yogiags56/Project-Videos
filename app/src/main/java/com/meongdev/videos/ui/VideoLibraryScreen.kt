@@ -268,7 +268,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                     if (recentVideos.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("Belum ada riwayat tonton", style = MaterialTheme.typography.titleMedium)
                                 Text("Video yang kamu putar akan muncul di sini.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
