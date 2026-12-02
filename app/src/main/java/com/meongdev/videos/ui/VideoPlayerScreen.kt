@@ -807,11 +807,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 activeMediaDescriptor.set(openedMedia.descriptor)
                 player.media = openedMedia.media
             } catch (error: Throwable) {
-                if (activeMediaDescriptor.compareAndSet(openedMedia.descriptor, null)) {
-                    runCatching { openedMedia.descriptor?.close() }
-                } else {
-                    runCatching { openedMedia.descriptor?.close() }
-                }
+                activeMediaDescriptor.compareAndSet(openedMedia.descriptor, null)
+                runCatching { openedMedia.descriptor?.close() }
                 throw error
             } finally {
                 openedMedia.media.release()
