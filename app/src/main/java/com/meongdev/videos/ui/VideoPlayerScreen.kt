@@ -12,6 +12,7 @@ import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.SystemClock
 import android.util.Rational
+import android.util.Log
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -671,6 +672,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         )) return@launch
                     when (event.type) {
                         MediaPlayer.Event.Opening -> {
+                            Log.i("ProjectVideosPlayer", "LibVLC opening media")
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
                             opening = true
                             buffering = false
@@ -688,6 +690,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             bufferingPercent = percent
                         }
                         MediaPlayer.Event.Playing -> {
+                            Log.i("ProjectVideosPlayer", "LibVLC playback started")
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.PLAYING)
                             opening = false
                             buffering = false
@@ -709,6 +712,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             savePlaybackRecord(playbackPrefs, uriText, title, 0L)
                         }
                         MediaPlayer.Event.EncounteredError -> {
+                            Log.e("ProjectVideosPlayer", "LibVLC EncounteredError while opening or decoding media")
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
                             opening = false
                             buffering = false
@@ -820,7 +824,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 openingChecks++
                 if (openingChecks >= 40 && playerError == null) {
                     opening = false
-                    playerError = "Video belum dapat dimulai. Periksa file atau format video."
+                    Log.e("ProjectVideosPlayer", "Playback startup timed out")
+                    playerError = "Video gagal dimulai. File mungkin tidak dapat dibaca atau codec/container tidak didukung. Detail: Logcat dengan tag ProjectVideosPlayer."
                 }
             }
             val length = player.length.coerceAtLeast(0L)
@@ -1090,9 +1095,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                                 playerError = "Audio sedang digunakan aplikasi lain. Coba putar kembali."
                             }
                         }.onFailure { error ->
+                            Log.e("ProjectVideosPlayer", "Failed to initialize media", error)
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
                             opening = false
-                            playerError = error.localizedMessage ?: "Tidak dapat membuka video."
+                            playerError = error.localizedMessage ?: "Tidak dapat membuka video. Lihat Logcat: ProjectVideosPlayer."
                         }
                     }
                 },
