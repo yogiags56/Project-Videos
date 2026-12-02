@@ -265,3 +265,12 @@ Test source commit: `a4229354`. This strengthens the pure ownership-policy regre
 Expanded `PlayerStateRecoveryPolicyTest` with a complete enum-state matrix for foreground recovery. Only snapshots in PLAYING or BUFFERING may resume when generation, audio focus, and PiP conditions permit; IDLE, OPENING, PAUSED, ENDED, ERROR, STOPPED, and RELEASED must not resume. Added explicit negative coverage for snapshots whose `wasPlaying` flag is false, even when their recorded state is PLAYING or BUFFERING.
 
 Test source commit: `9654fe74`. This validates the pure recovery decision policy, not Android Activity recreation or native LibVLC behavior. CI must pass before this test addition is considered validated. The next device/instrumentation stage should exercise repeated media navigation, lifecycle recreation, PiP transitions, and native resource release on supported Android API levels.
+
+
+## Playback bug investigation — December 2026
+
+User-reported symptoms: local videos show an indefinite loading state, a black video surface, or a generic unsupported-video message. The player was creating LibVLC media directly from MediaStore `content://` URIs. Provider-backed content must be handed to LibVLC through an Android file descriptor; the descriptor must remain open while native playback consumes it. Updated media creation to use `Media(libVlc, AssetFileDescriptor)` for content URIs, retain the descriptor for the active media lifetime, and close it only after stopping/replacing the player media. HTTP(S) and file URIs retain their URI-based path.
+
+This follows the LibVLC Android Media API, which exposes constructors for both `Uri` and `AssetFileDescriptor`, and the native libVLC FD API's documented descriptor lifetime requirements. References: [LibVLC Media API](https://javadoc.io/static/org.videolan.android/libvlc-all/4.0.0-eap29/org/videolan/libvlc/Media.html) and [VideoLAN native media FD API](https://github.com/videolan/vlc/blob/master/include/vlc/libvlc_media.h).
+
+Code commit: `314d3384`. CI is required to confirm compilation. No successful on-device playback has yet been observed; verify with representative MP4 (H.264/AAC), MKV, and a codec-heavy sample on the target Android device. If playback still fails, capture the exact LibVLC logcat output and media codec/container metadata rather than broadening format claims.
