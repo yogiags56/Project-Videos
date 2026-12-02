@@ -1,6 +1,7 @@
 package com.meongdev.videos.ui
 
 import android.net.Uri
+import android.content.res.AssetFileDescriptor
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -190,15 +191,28 @@ private fun releasePersistedSubtitlePermission(context: Context, uri: Uri) {
  * file descriptor for provider-backed content; passing the content URI as an
  * MRL can leave the player opening forever or report the source as unsupported.
  */
-private fun createLibVlcMedia(context: Context, libVlc: LibVLC, uri: Uri): Media {
+private data class OpenedLibVlcMedia(
+    val media: Media,
+    val descriptor: AssetFileDescriptor? = null
+)
+
+/**
+ * MediaStore/SAF content URIs are backed by provider file descriptors.
+ * Keep the descriptor open for the full playback lifetime: LibVLC's native
+ * media FD does not take ownership of Android's descriptor.
+ */
+private fun createLibVlcMedia(context: Context, libVlc: LibVLC, uri: Uri): OpenedLibVlcMedia {
     if (uri.scheme.equals("content", ignoreCase = true)) {
         val descriptor = context.contentResolver.openAssetFileDescriptor(uri, "r")
             ?: throw java.io.FileNotFoundException("Penyedia video tidak memberikan file descriptor.")
-        return descriptor.use { assetFileDescriptor ->
-            Media(libVlc, assetFileDescriptor.fileDescriptor)
+        return try {
+            OpenedLibVlcMedia(Media(libVlc, descriptor), descriptor)
+        } catch (error: Throwable) {
+            runCatching { descriptor.close() }
+            throw error
         }
     }
-    return Media(libVlc, uri)
+    return OpenedLibVlcMedia(Media(libVlc, uri))
 }
 
 private fun validateVideoUri(context: Context, uri: Uri): String? {
@@ -246,6 +260,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         LibVLC(context.applicationContext, arrayListOf("--no-drop-late-frames", "--no-skip-frames"))
     }
     val player = remember(libVlc, uriText) { MediaPlayer(libVlc) }
+    val activeMediaDescriptor = remember(player) { java.util.concurrent.atomic.AtomicReference<AssetFileDescriptor?>(null) }
     // One-shot teardown gate belongs to this exact native player pair.
     val nativeReleaseGate = remember(player, libVlc) { AtomicBoolean(false) }
     var playing by remember { mutableStateOf(false) }
@@ -395,13 +410,18 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 playbackSpeedRestored = false
                 audioTracks = emptyList()
                 subtitleTracks = emptyList()
-                val retryMedia = createLibVlcMedia(context, libVlc, uri)
+                runCatching { activeMediaDescriptor.getAndSet(null)?.close() }
+                val openedMedia = createLibVlcMedia(context, libVlc, uri)
                 try {
-                    retryMedia.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
-                    retryMedia.addOption(if (isHlsStream) ":live-caching=5000" else ":live-caching=3000")
-                    player.media = retryMedia
+                    openedMedia.media.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
+                    openedMedia.media.addOption(if (isHlsStream) ":live-caching=5000" else ":live-caching=3000")
+                    player.media = openedMedia.media
+                    activeMediaDescriptor.set(openedMedia.descriptor)
+                } catch (error: Throwable) {
+                    runCatching { openedMedia.descriptor?.close() }
+                    throw error
                 } finally {
-                    retryMedia.release()
+                    openedMedia.media.release()
                 }
                 playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
                 if (!requestPlaybackFocus()) {
@@ -776,6 +796,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     { savePlaybackRecordFromPlayer(playbackPrefs, uriText, title, player) },
                     { abandonPlaybackFocus() },
                     { player.stop() },
+                    { activeMediaDescriptor.getAndSet(null)?.close() },
                     { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED },
                     { player.detachViews() },
                     { player.release() },
@@ -1038,22 +1059,26 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             }
                             player.attachViews(layout, null, false, false)
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
-                            val media = createLibVlcMedia(viewContext, libVlc, uri)
+                            val openedMedia = createLibVlcMedia(viewContext, libVlc, uri)
                             try {
                                 // Give network streams a larger buffer than local files.
                                 // LibVLC interprets these values in milliseconds.
                                 if (uri.scheme.equals("http", ignoreCase = true) ||
                                     uri.scheme.equals("https", ignoreCase = true)
                                 ) {
-                                    media.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
-                                    media.addOption(if (isHlsStream) ":live-caching=5000" else ":live-caching=3000")
+                                    openedMedia.media.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
+                                    openedMedia.media.addOption(if (isHlsStream) ":live-caching=5000" else ":live-caching=3000")
                                 }
-                                media.addOption(":freetype-rel-fontsize=${subtitleFontSize}")
-                                media.addOption(":freetype-color=${subtitleColor}")
-                                media.addOption(":freetype-background-opacity=${subtitleBackgroundOpacity}")
-                                player.media = media
+                                openedMedia.media.addOption(":freetype-rel-fontsize=${subtitleFontSize}")
+                                openedMedia.media.addOption(":freetype-color=${subtitleColor}")
+                                openedMedia.media.addOption(":freetype-background-opacity=${subtitleBackgroundOpacity}")
+                                player.media = openedMedia.media
+                                activeMediaDescriptor.set(openedMedia.descriptor)
+                            } catch (error: Throwable) {
+                                runCatching { openedMedia.descriptor?.close() }
+                                throw error
                             } finally {
-                                media.release()
+                                openedMedia.media.release()
                             }
                             if (requestPlaybackFocus()) {
                                 player.play()
