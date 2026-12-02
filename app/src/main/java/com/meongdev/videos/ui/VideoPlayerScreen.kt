@@ -346,9 +346,6 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var subtitleBackgroundOpacity by remember(uriText) {
         mutableStateOf(getIntMediaPreference(playbackPrefs, "subtitle_bg_opacity", uriText, 0).coerceIn(0, 255))
     }
-    LaunchedEffect(activity, uriText) {
-        activity?.requestedOrientation = playerOrientationPreference(context)
-    }
     LaunchedEffect(uriText) {
         migrateLegacyMediaPreferences(
             playbackPrefs,
@@ -363,6 +360,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     val historyKey = remember(uriText) { playbackPositionKey(uriText) }
     val legacyHistoryKey = remember(uriText) { legacyPlaybackPositionKey(uriText) }
     val activity = remember(context) { context.findActivity() }
+    LaunchedEffect(activity, uriText) {
+        activity?.requestedOrientation = playerOrientationPreference(context)
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiScope = rememberCoroutineScope()
     // LibVLC dispatches native events off the Compose lifecycle. Post UI updates to
