@@ -185,6 +185,22 @@ private fun releasePersistedSubtitlePermission(context: Context, uri: Uri) {
     }
 }
 
+/**
+ * MediaStore and SAF items arrive as content:// URIs. VLC's core consumes a
+ * file descriptor for provider-backed content; passing the content URI as an
+ * MRL can leave the player opening forever or report the source as unsupported.
+ */
+private fun createLibVlcMedia(context: Context, libVlc: LibVLC, uri: Uri): Media {
+    if (uri.scheme.equals("content", ignoreCase = true)) {
+        val descriptor = context.contentResolver.openAssetFileDescriptor(uri, "r")
+            ?: throw java.io.FileNotFoundException("Penyedia video tidak memberikan file descriptor.")
+        return descriptor.use { assetFileDescriptor ->
+            Media(libVlc, assetFileDescriptor)
+        }
+    }
+    return Media(libVlc, uri)
+}
+
 private fun validateVideoUri(context: Context, uri: Uri): String? {
     if (uri.toString().isBlank()) return "Lokasi video kosong."
     return when (uri.scheme?.lowercase()) {
@@ -379,7 +395,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 playbackSpeedRestored = false
                 audioTracks = emptyList()
                 subtitleTracks = emptyList()
-                val retryMedia = Media(libVlc, uri)
+                val retryMedia = createLibVlcMedia(context, libVlc, uri)
                 try {
                     retryMedia.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
                     retryMedia.addOption(if (isHlsStream) ":live-caching=5000" else ":live-caching=3000")
@@ -1022,7 +1038,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             }
                             player.attachViews(layout, null, false, false)
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
-                            val media = Media(libVlc, uri)
+                            val media = createLibVlcMedia(viewContext, libVlc, uri)
                             try {
                                 // Give network streams a larger buffer than local files.
                                 // LibVLC interprets these values in milliseconds.
