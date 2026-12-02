@@ -776,9 +776,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     }
 
     // Match VLC Android's PlayerController ordering: register the event listener,
-    // attach the video output, set the media on an IO dispatcher, then start playback.
-    // Starting playback inside AndroidView.factory can emit Opening before Compose's
-    // DisposableEffect has installed the listener, leaving the UI stuck in its loading state.
+    // attach the video output, assign the media and start playback on the main thread.
+    // Only provider I/O and descriptor acquisition run on Dispatchers.IO. LibVLC player
+    // mutations stay serialized with AndroidView attachment and lifecycle callbacks.
     LaunchedEffect(player, uriText, videoLayoutReady) {
         if (!videoLayoutReady || initialMediaOpened) return@LaunchedEffect
         initialMediaOpened = true
@@ -801,12 +801,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 openedMedia.media.addOption(":freetype-rel-fontsize=${subtitleFontSize}")
                 openedMedia.media.addOption(":freetype-color=${subtitleColor}")
                 openedMedia.media.addOption(":freetype-background-opacity=${subtitleBackgroundOpacity}")
-                withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    player.media = openedMedia.media
-                }
+                // Transfer descriptor ownership before assigning the media. There is no
+                // suspension between these operations, so cancellation cannot strand an
+                // opened provider descriptor or close one while the player is acquiring it.
                 activeMediaDescriptor.set(openedMedia.descriptor)
+                player.media = openedMedia.media
             } catch (error: Throwable) {
-                runCatching { openedMedia.descriptor?.close() }
+                if (activeMediaDescriptor.compareAndSet(openedMedia.descriptor, null)) {
+                    runCatching { openedMedia.descriptor?.close() }
+                } else {
+                    runCatching { openedMedia.descriptor?.close() }
+                }
                 throw error
             } finally {
                 openedMedia.media.release()
