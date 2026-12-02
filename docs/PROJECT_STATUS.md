@@ -233,3 +233,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Recent CI runs #353 (`8a8822c`) and #354 (`3878484`) completed successfully, including unit tests, debug APK assembly, and artifact upload. They do not validate the later HEAD `c273479`; its commit status had no checks at the time of this audit.
 - User-reported playback failure remains the highest-priority unresolved issue. A green compile is not evidence that a local MediaStore video plays on the user's device. Do not mark playback or status-bar behavior fixed without device confirmation.
 - Next gate: run unit tests and assemble a debug APK from the current HEAD, then perform a physical-device playback smoke test with a local MP4 selected from MediaStore. Capture the exact player error/native state if it still fails before changing LibVLC initialization again.
+
+
+## 2026-12-03 — Build #355 failure diagnosis and correction check
+
+- Workflow run #355 checked out source commit `151440ca44926e0a33176cdf325f3bdb94d4b0ea` and failed during Kotlin compilation, before unit tests could execute.
+- Exact compiler diagnostics pointed to `VideoLibraryScreen.kt`: the list-layout branch inside `LazyColumn` called the `gridItems` extension. That produced unresolved lambda/type references and prevented Compose row content from compiling.
+- The current `main` source was re-inspected at the time of this note: its `LazyColumn` list branch uses the `lazyItems` extension, while `gridItems` is used only inside `LazyVerticalGrid`. The faulty call from run #355 is not present in current `main`.
+- This is a source-level correction check, not a successful build. Trigger a fresh CI run against current `main`; only after it passes may a debug APK be considered available. Physical-device playback validation remains outstanding.
