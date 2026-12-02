@@ -69,7 +69,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,7 +112,8 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
     var renameVideo by remember { mutableStateOf<VideoItem?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var deleteVideo by remember { mutableStateOf<VideoItem?>(null) }
-    val scope = rememberCoroutineScope()
+    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+    DisposableEffect(scope) { onDispose { scope.cancel() } }
     fun reload() {
         scope.launch {
             loading = true
