@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -164,10 +162,6 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
     }
     val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", android.content.Context.MODE_PRIVATE) }
     var historyRevision by remember { mutableIntStateOf(0) }
-    val lastPlayedUri = remember(historyRevision) { playbackPrefs.getString("last_video_uri", null) }
-    val lastPlayedVideo = remember(videos, lastPlayedUri) {
-        videos.firstOrNull { it.uri.toString() == lastPlayedUri }
-    }
     val recentUris = remember(videos, lastPlayedUri, historyRevision) {
         runCatching {
             val json = org.json.JSONArray(playbackPrefs.getString("recent_video_uris", "[]"))
@@ -252,67 +246,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
-            if (false) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Baru ditonton", style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = {
-                        playbackPrefs.edit().apply {
-                            remove("recent_video_uris")
-                            remove("last_video_uri")
-                            remove("last_video_title")
-                            recentUris.forEach { remove("position_${it.hashCode()}") }
-                        }
-                        historyRevision++
-                    }) { Text("Hapus riwayat") }
-                }
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    rowItems(recentVideos, key = { it.uri.toString() }) { recentVideo ->
-                        Card(
-                            onClick = { onPlayVideo(recentVideo) },
-                            modifier = Modifier.size(width = 176.dp, height = 76.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text(recentVideo.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-            }
-            if (false) {
-                Card(
-                    onClick = { onPlayVideo(lastPlayedVideo) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                        Column(Modifier.weight(1f)) {
-                            Text("Lanjutkan menonton", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Text(lastPlayedVideo.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                    }
-                }
-            }
-            if (selectedTab != 1) {
+                                    if (selectedTab != 1) {
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
