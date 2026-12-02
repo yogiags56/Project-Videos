@@ -309,6 +309,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var retryGeneration by remember(uriText) { mutableStateOf(0) }
     val currentRetryGeneration by rememberUpdatedState(retryGeneration)
     var playerError by remember { mutableStateOf<String?>(null) }
+    var diagnosticStage by remember(uriText) { mutableStateOf("Layar pemutar dibuat") }
+    var diagnosticEvent by remember(uriText) { mutableStateOf("Belum ada event LibVLC") }
     var duration by remember { mutableStateOf(0f) }
     var canSeek by remember(uriText) { mutableStateOf(false) }
     var position by remember { mutableStateOf(0f) }
@@ -705,14 +707,17 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         val listenerGeneration = retryGeneration
         val listener = MediaPlayer.EventListener { event ->
             if (event != null) {
+                Log.i("ProjectVideosPlayer", "Native event=${event.type} uriScheme=${uri.scheme ?: "unknown"}")
                 playerEventHandler.post {
                     if (!shouldAcceptPlayerCallback(
                             callbackGeneration = listenerGeneration,
                             currentGeneration = retryGeneration,
                             resourcesReleased = nativeReleaseGate.get()
                         )) return@post
+                    diagnosticEvent = "event=${event.type}"
                     when (event.type) {
                         MediaPlayer.Event.Opening -> {
+                            diagnosticStage = "LibVLC: Opening"
                             Log.i("ProjectVideosPlayer", "LibVLC opening media")
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
                             opening = true
@@ -721,6 +726,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             playerError = null
                         }
                         MediaPlayer.Event.Buffering -> {
+                            diagnosticStage = "LibVLC: Buffering"
                             val percent = event.buffering.coerceIn(0f, 100f)
                             playerState = reducePlayerPlaybackState(
                                 playerState,
@@ -731,6 +737,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             bufferingPercent = percent
                         }
                         MediaPlayer.Event.Playing -> {
+                            diagnosticStage = "LibVLC: Playing"
                             Log.i("ProjectVideosPlayer", "LibVLC playback started")
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.PLAYING)
                             opening = false
@@ -740,11 +747,13 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             playerError = null
                         }
                         MediaPlayer.Event.Paused -> {
+                            diagnosticStage = "LibVLC: Paused"
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.PAUSED)
                             buffering = false
                             bufferingPercent = 0f
                         }
                         MediaPlayer.Event.EndReached -> {
+                            diagnosticStage = "LibVLC: EndReached"
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.END_REACHED)
                             opening = false
                             buffering = false
@@ -753,6 +762,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                             savePlaybackRecord(playbackPrefs, uriText, title, 0L)
                         }
                         MediaPlayer.Event.EncounteredError -> {
+                            diagnosticStage = "LibVLC: EncounteredError"
                             Log.e("ProjectVideosPlayer", "LibVLC EncounteredError while opening or decoding media")
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
                             opening = false
@@ -782,6 +792,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     LaunchedEffect(player, uriText, videoLayoutReady) {
         if (!videoLayoutReady || initialMediaOpened) return@LaunchedEffect
         initialMediaOpened = true
+        diagnosticStage = "Memvalidasi sumber video"
+        Log.i("ProjectVideosPlayer", "Stage=validate uriScheme=${uri.scheme ?: "unknown"} authorityPresent=${!uri.authority.isNullOrBlank()}")
         val uriProblem = validateVideoUri(context, uri)
         if (uriProblem != null) {
             opening = false
@@ -793,6 +805,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
             val openedMedia = withContext(kotlinx.coroutines.Dispatchers.IO) {
                 createLibVlcMedia(context, libVlc, uri)
             }
+            diagnosticStage = if (openedMedia.descriptor != null) "Descriptor sumber berhasil dibuka" else "Media sumber berhasil dibuat"
+            Log.i("ProjectVideosPlayer", "Stage=media_created descriptor=${openedMedia.descriptor != null} uriScheme=${uri.scheme ?: "unknown"}")
             try {
                 if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) {
                     openedMedia.media.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
@@ -805,7 +819,10 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 // suspension between these operations, so cancellation cannot strand an
                 // opened provider descriptor or close one while the player is acquiring it.
                 activeMediaDescriptor.set(openedMedia.descriptor)
+                diagnosticStage = "Menetapkan media ke LibVLC"
                 player.media = openedMedia.media
+                diagnosticStage = "Media ditetapkan ke LibVLC"
+                Log.i("ProjectVideosPlayer", "Stage=media_assigned")
             } catch (error: Throwable) {
                 activeMediaDescriptor.compareAndSet(openedMedia.descriptor, null)
                 runCatching { openedMedia.descriptor?.close() }
@@ -814,8 +831,13 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 openedMedia.media.release()
             }
             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
-            if (requestPlaybackFocus()) {
+            diagnosticStage = "Meminta audio focus"
+            val focusGranted = requestPlaybackFocus()
+            Log.i("ProjectVideosPlayer", "Stage=audio_focus granted=$focusGranted")
+            if (focusGranted) {
+                diagnosticStage = "Memanggil player.play()"
                 player.play()
+                diagnosticStage = "player.play() dipanggil; menunggu event LibVLC"
                 opening = true
                 playerError = null
             } else {
@@ -824,7 +846,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 playerError = "Audio sedang digunakan aplikasi lain. Coba putar kembali."
             }
         } catch (error: Throwable) {
-            Log.e("ProjectVideosPlayer", "Failed to initialize media", error)
+            diagnosticStage = "Gagal: ${error.javaClass.simpleName}"
+            Log.e("ProjectVideosPlayer", "Failed to initialize media at stage=$diagnosticStage", error)
             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
             opening = false
             playerError = error.localizedMessage ?: "Tidak dapat membuka video. Lihat Logcat: ProjectVideosPlayer."
@@ -926,11 +949,12 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                     val nativeTime = runCatching { player.time }.getOrDefault(-1L)
                     val nativeSeekable = runCatching { player.isSeekable }.getOrDefault(false)
                     val nativeStateLabel = describeLibVlcPlayerState(nativeState)
+                    diagnosticStage = "Timeout menunggu playback"
                     Log.e(
                         "ProjectVideosPlayer",
-                        "Playback startup timed out: state=$nativeStateLabel($nativeState), isPlaying=${player.isPlaying}, lengthMs=$nativeLength, timeMs=$nativeTime, seekable=$nativeSeekable"
+                        "Playback startup timed out: stage=$diagnosticStage lastEvent=$diagnosticEvent state=$nativeStateLabel($nativeState), isPlaying=${player.isPlaying}, lengthMs=$nativeLength, timeMs=$nativeTime, seekable=$nativeSeekable"
                     )
-                    playerError = "Video gagal dimulai. Status LibVLC: $nativeStateLabel ($nativeState). Durasi: ${nativeLength} ms; posisi: ${nativeTime} ms; seekable: $nativeSeekable. Kirim detail ini untuk pemeriksaan."
+                    playerError = "Video gagal dimulai. Tahap: $diagnosticStage. Event terakhir: $diagnosticEvent. Status LibVLC: $nativeStateLabel ($nativeState). Durasi: ${nativeLength} ms; posisi: ${nativeTime} ms; seekable: $nativeSeekable. Kirim laporan ini."
                 }
             }
             val length = player.length.coerceAtLeast(0L)
@@ -1163,9 +1187,14 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                         // Attach the video output first. Actual media setup is deferred to
                         // LaunchedEffect, after the player event listener has been installed.
                         runCatching {
+                            diagnosticStage = "Memasang output video"
+                            Log.i("ProjectVideosPlayer", "Stage=attach_views_begin")
                             player.attachViews(layout, null, false, false)
+                            diagnosticStage = "Output video terpasang"
+                            Log.i("ProjectVideosPlayer", "Stage=attach_views_success")
                             videoLayoutReady = true
                         }.onFailure { error ->
+                            diagnosticStage = "Gagal memasang output: ${error.javaClass.simpleName}"
                             Log.e("ProjectVideosPlayer", "Failed to attach VLC video output", error)
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
                             opening = false
