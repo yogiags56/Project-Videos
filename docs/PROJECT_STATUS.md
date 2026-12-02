@@ -212,3 +212,11 @@ The project owner confirmed the first debug APK installs and runs normally on th
 
 - Phase 3.9.25: introduced per-URI monotonically increasing playback-position write tickets. Checkpoint sampling now issues its ticket before reading the LibVLC position; player-driven full-record saves do the same. Both position-only and full-record writers reject tickets superseded by a newer sample. Ticket issuance and commit checks share the persistence monitor so a newer sample cannot be issued in the middle of an older commit. Added four sequencer unit tests. Commits: `b366c49f`, `81cb38ca`, `6ad5576d`, `baa0c4ea`, `7e57f8c9`.
 - Phase 3.9.25 CI is running. Phase 3.9.24: main integration and cleanup workflows passed; one intermediate refactor workflow failed at unit tests before the subsequent cleanup commit passed. Device and process-death validation remain pending.
+
+
+## 2026-12-02 — Playback callback generation correction and launcher icon
+- Investigated the user-reported local video startup timeout showing LibVLC `Opening (1)`, with a known duration and seekable source.
+- Found a lifecycle hazard in the retry coordinator: its `LaunchedEffect` incremented the native-player callback generation whenever ordinary playback state changed. Since the listener is bound to that generation, state transitions could unnecessarily detach/re-attach the listener during Opening/Buffering/Playing.
+- Corrected the coordinator so Compose effect cancellation handles ordinary state changes; the generation now changes only for explicit retry and native teardown paths.
+- Added a glossy yellow/orange stacked-screen Play launcher icon in Android vector resources and wired it into the application manifest.
+- CI is required to validate the icon resources and Kotlin change. Physical-device playback is still required; this source correction is not proof that the reported MP4 now plays.
