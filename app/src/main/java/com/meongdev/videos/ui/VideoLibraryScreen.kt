@@ -38,8 +38,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.VideoFile
@@ -94,8 +92,6 @@ private enum class VideoSort(val title: String) {
 fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
     val context = LocalContext.current
     val repository = remember { VideoLibraryRepository(context) }
-    val favoritesPrefs = remember { context.getSharedPreferences("video_manager", android.content.Context.MODE_PRIVATE) }
-    var favoriteUris by remember { mutableStateOf(favoritesPrefs.getStringSet("favorite_video_uris", emptySet())?.toSet() ?: emptySet()) }
     var videos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var search by remember { mutableStateOf("") }
     var sort by remember { mutableStateOf(VideoSort.NEWEST) }
@@ -150,10 +146,9 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         if (granted) reload()
     }
 
-    val visible = remember(videos, search, sort, selectedFolder, selectedTab, favoriteUris) {
+    val visible = remember(videos, search, sort, selectedFolder) {
         val filtered = videos.filter {
             (selectedFolder == null || it.folderPath == selectedFolder) &&
-                (selectedTab != 2 || it.uri.toString() in favoriteUris) &&
                 it.name.contains(search, ignoreCase = true)
         }
         when (sort) {
@@ -192,14 +187,14 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                             when {
                                 selectedFolder != null -> selectedFolder!!.substringAfterLast('/')
                                 selectedTab == 1 -> "Folder"
-                                selectedTab == 2 -> "Favorit"
+                                selectedTab == 2 -> "Riwayat tonton"
                                 else -> "Videos"
                             }
                         )
                         Text(
                             when {
                                 selectedTab == 1 -> "${folders.size} folder"
-                                selectedTab == 2 -> "${visible.size} video favorit"
+                                selectedTab == 2 -> "${recentVideos.size} video dalam riwayat"
                                 else -> "${visible.size} video"
                             },
                             style = MaterialTheme.typography.labelMedium,
@@ -250,14 +245,14 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2; selectedFolder = null },
-                    icon = { Icon(Icons.Rounded.Favorite, contentDescription = null) },
-                    label = { Text("Favorit") }
+                    icon = { Icon(Icons.Rounded.History, contentDescription = null) },
+                    label = { Text("Riwayat") }
                 )
             }
         }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
-            if (selectedTab == 0 && recentVideos.isNotEmpty()) {
+            if (false) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -297,7 +292,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                     }
                 }
             }
-            if (selectedTab == 0 && lastPlayedVideo != null) {
+            if (false) {
                 Card(
                     onClick = { onPlayVideo(lastPlayedVideo) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -334,6 +329,48 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 }
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
+                }
+                selectedTab == 2 -> {
+                    if (recentVideos.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Belum ada riwayat tonton", style = MaterialTheme.typography.titleMedium)
+                                Text("Video yang kamu putar akan muncul di sini.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize()) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = {
+                                    playbackPrefs.edit().apply {
+                                        remove("recent_video_uris")
+                                        remove("last_video_uri")
+                                        remove("last_video_title")
+                                        recentUris.forEach { remove(playbackPositionKey(it)) }
+                                    }.apply()
+                                    historyRevision++
+                                }) { Text("Hapus riwayat") }
+                            }
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 156.dp),
+                                contentPadding = PaddingValues(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(recentVideos, key = { it.id }) { video ->
+                                    VideoCard(
+                                        video = video,
+                                        onPlay = { onPlayVideo(video) },
+                                        onDetails = { detailsVideo = video },
+                                        onShare = { shareVideo(context, video) },
+                                        onRename = { renameValue = video.name; renameVideo = video },
+                                        onDelete = { deleteVideo = video }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 selectedTab == 1 -> {
                     if (folders.isEmpty()) {
@@ -387,13 +424,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 ) {
                     items(visible, key = { it.id }) { video ->
                         VideoCard(
-                            video,
-                            isFavorite = video.uri.toString() in favoriteUris,
-                            onToggleFavorite = {
-                                val key = video.uri.toString()
-                                favoriteUris = if (key in favoriteUris) favoriteUris - key else favoriteUris + key
-                                favoritesPrefs.edit().putStringSet("favorite_video_uris", favoriteUris).apply()
-                            },
+                            video = video,
                             onPlay = { onPlayVideo(video) },
                             onDetails = { detailsVideo = video },
                             onShare = { shareVideo(context, video) },
@@ -454,8 +485,6 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
 @Composable
 private fun VideoCard(
     video: VideoItem,
-    isFavorite: Boolean,
-    onToggleFavorite: () -> Unit,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
     onShare: () -> Unit,
@@ -505,13 +534,6 @@ private fun VideoCard(
                     Text(video.sizeLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                    IconButton(onClick = onToggleFavorite) {
-                        Icon(
-                            if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = if (isFavorite) "Hapus dari favorit" else "Tambahkan ke favorit",
-                            tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, contentDescription = "Bagikan video") }
                     IconButton(onClick = onDetails) { Icon(Icons.Rounded.Info, contentDescription = "Detail video") }
                     Box {
