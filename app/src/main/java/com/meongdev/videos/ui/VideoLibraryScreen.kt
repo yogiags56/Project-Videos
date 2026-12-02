@@ -212,7 +212,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 },
                 navigationIcon = {
                     if (selectedFolder != null) {
-                        IconButton(onClick = { selectedFolder = null; selectedTab = 1 }) {
+                        IconButton(onClick = { selectedFolder = null; selectedTab = 0; libraryMode = LibraryMode.FOLDERS }) {
                             Icon(Icons.Rounded.ArrowBack, contentDescription = "Kembali ke folder")
                         }
                     }
@@ -278,8 +278,18 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
             }
             if (selectedTab == 0) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = { libraryMode = LibraryMode.VIDEOS; selectedFolder = null; libraryPrefs.edit().putString("library_mode", "videos").apply() }, label = { Text("Video") }, leadingIcon = { Icon(Icons.Rounded.VideoLibrary, contentDescription = null) })
-                    AssistChip(onClick = { libraryMode = LibraryMode.FOLDERS; selectedFolder = null; libraryPrefs.edit().putString("library_mode", "folders").apply() }, label = { Text("Folder") }, leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) })
+                    androidx.compose.material3.FilterChip(
+                        selected = libraryMode == LibraryMode.VIDEOS,
+                        onClick = { libraryMode = LibraryMode.VIDEOS; selectedFolder = null; libraryPrefs.edit().putString("library_mode", "videos").apply() },
+                        label = { Text("Video") },
+                        leadingIcon = { Icon(Icons.Rounded.VideoLibrary, contentDescription = null) }
+                    )
+                    androidx.compose.material3.FilterChip(
+                        selected = libraryMode == LibraryMode.FOLDERS,
+                        onClick = { libraryMode = LibraryMode.FOLDERS; selectedFolder = null; libraryPrefs.edit().putString("library_mode", "folders").apply() },
+                        label = { Text("Folder") },
+                        leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) }
+                    )
                 }
             }
             when {
@@ -480,6 +490,61 @@ private fun VideoCard(
                             DropdownMenuItem(text = { Text("Hapus") }, leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) }, onClick = { actionsExpanded = false; onDelete() })
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoListRow(
+    video: VideoItem,
+    onPlay: () -> Unit,
+    onDetails: () -> Unit,
+    onShare: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val context = LocalContext.current
+    var thumbnail by remember(video.uri) { mutableStateOf<Bitmap?>(null) }
+    var actionsExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(video.uri) {
+        thumbnail = withContext(Dispatchers.IO) { loadBestVideoThumbnail(context, video) }
+    }
+    Card(
+        onClick = onPlay,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                Modifier.size(width = 112.dp, height = 72.dp).clip(RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (thumbnail != null) {
+                    Image(bitmap = thumbnail!!.asImageBitmap(), contentDescription = video.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                } else {
+                    Icon(Icons.Rounded.VideoFile, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(video.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${video.durationLabel} · ${video.sizeLabel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Box {
+                IconButton(onClick = { actionsExpanded = true }) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "Aksi video")
+                }
+                DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Bagikan") }, leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) }, onClick = { actionsExpanded = false; onShare() })
+                    DropdownMenuItem(text = { Text("Detail") }, leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) }, onClick = { actionsExpanded = false; onDetails() })
+                    DropdownMenuItem(text = { Text("Ganti nama") }, leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) }, onClick = { actionsExpanded = false; onRename() })
+                    DropdownMenuItem(text = { Text("Hapus") }, leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) }, onClick = { actionsExpanded = false; onDelete() })
                 }
             }
         }
