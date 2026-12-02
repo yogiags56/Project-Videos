@@ -63,7 +63,8 @@ fun isVideoFolderIncluded(context: Context, folderPath: String, allFolders: Set<
 @Composable
 fun SettingsScreen(
     folders: List<Pair<String, Int>>,
-    onBackToVideos: () -> Unit
+    onBackToVideos: () -> Unit,
+    onIncludedFoldersChanged: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE) }
@@ -112,10 +113,12 @@ fun SettingsScreen(
                     TextButton(onClick = {
                         includedFolders = allPaths
                         prefs.edit().putStringSet(KEY_INCLUDED_FOLDERS, allPaths).apply()
+                        onIncludedFoldersChanged()
                     }) { Text("Pilih semua") }
                     TextButton(onClick = {
                         includedFolders = emptySet()
                         prefs.edit().putStringSet(KEY_INCLUDED_FOLDERS, emptySet()).apply()
+                        onIncludedFoldersChanged()
                     }) { Text("Kosongkan") }
                 }
             }
@@ -129,6 +132,7 @@ fun SettingsScreen(
                             onCheckedChange = { checked ->
                                 includedFolders = if (checked) includedFolders + path else includedFolders - path
                                 prefs.edit().putStringSet(KEY_INCLUDED_FOLDERS, includedFolders).apply()
+                                onIncludedFoldersChanged()
                             }
                         )
                         Column(Modifier.weight(1f)) {
