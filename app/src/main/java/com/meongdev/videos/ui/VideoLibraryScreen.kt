@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.VideoFile
@@ -162,7 +163,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
     }
     val playbackPrefs = remember(context) { context.getSharedPreferences("playback_history", android.content.Context.MODE_PRIVATE) }
     var historyRevision by remember { mutableIntStateOf(0) }
-    val recentUris = remember(videos, lastPlayedUri, historyRevision) {
+    val recentUris = remember(videos, historyRevision) {
         runCatching {
             val json = org.json.JSONArray(playbackPrefs.getString("recent_video_uris", "[]"))
             (0 until json.length()).map { json.optString(it) }.filter { it.isNotBlank() }
@@ -246,7 +247,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
-                                    if (selectedTab != 1) {
+            if (selectedTab != 1) {
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
