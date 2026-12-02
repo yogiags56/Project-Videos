@@ -292,6 +292,8 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var playerState by remember(uriText) { mutableStateOf(PlayerPlaybackState.IDLE) }
     val currentPlayerState by rememberUpdatedState(playerState)
     var opening by remember { mutableStateOf(true) }
+    var videoLayoutReady by remember(uriText) { mutableStateOf(false) }
+    var initialMediaOpened by remember(uriText) { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(false) }
     var bufferingPercent by remember { mutableStateOf(0f) }
     var networkAvailable by remember(uriText) { mutableStateOf(true) }
@@ -759,6 +761,60 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
         }
     }
 
+    // Match VLC Android's PlayerController ordering: register the event listener,
+    // attach the video output, set the media on an IO dispatcher, then start playback.
+    // Starting playback inside AndroidView.factory can emit Opening before Compose's
+    // DisposableEffect has installed the listener, leaving the UI stuck in its loading state.
+    LaunchedEffect(player, uriText, videoLayoutReady) {
+        if (!videoLayoutReady || initialMediaOpened) return@LaunchedEffect
+        initialMediaOpened = true
+        val uriProblem = validateVideoUri(context, uri)
+        if (uriProblem != null) {
+            opening = false
+            playerError = uriProblem
+            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
+            return@LaunchedEffect
+        }
+        try {
+            val openedMedia = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                createLibVlcMedia(context, libVlc, uri)
+            }
+            try {
+                if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) {
+                    openedMedia.media.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
+                    openedMedia.media.addOption(if (isHlsStream) ":live-caching=5000" else ":live-caching=3000")
+                }
+                openedMedia.media.addOption(":freetype-rel-fontsize=${subtitleFontSize}")
+                openedMedia.media.addOption(":freetype-color=${subtitleColor}")
+                openedMedia.media.addOption(":freetype-background-opacity=${subtitleBackgroundOpacity}")
+                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    player.media = openedMedia.media
+                }
+                activeMediaDescriptor.set(openedMedia.descriptor)
+            } catch (error: Throwable) {
+                runCatching { openedMedia.descriptor?.close() }
+                throw error
+            } finally {
+                openedMedia.media.release()
+            }
+            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
+            if (requestPlaybackFocus()) {
+                player.play()
+                opening = true
+                playerError = null
+            } else {
+                playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
+                opening = false
+                playerError = "Audio sedang digunakan aplikasi lain. Coba putar kembali."
+            }
+        } catch (error: Throwable) {
+            Log.e("ProjectVideosPlayer", "Failed to initialize media", error)
+            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
+            opening = false
+            playerError = error.localizedMessage ?: "Tidak dapat membuka video. Lihat Logcat: ProjectVideosPlayer."
+        }
+    }
+
     DisposableEffect(lifecycleOwner, player, historyKey) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -1088,50 +1144,16 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 modifier = if (aspectRatio == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(aspectRatio!!),
                 factory = { viewContext ->
                     VLCVideoLayout(viewContext).also { layout ->
+                        // Attach the video output first. Actual media setup is deferred to
+                        // LaunchedEffect, after the player event listener has been installed.
                         runCatching {
-                            val uriProblem = validateVideoUri(viewContext, uri)
-                            if (uriProblem != null) {
-                                opening = false
-                                playerError = uriProblem
-                                return@also
-                            }
                             player.attachViews(layout, null, false, false)
-                            playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.OPEN_REQUESTED)
-                            val openedMedia = createLibVlcMedia(viewContext, libVlc, uri)
-                            try {
-                                // Give network streams a larger buffer than local files.
-                                // LibVLC interprets these values in milliseconds.
-                                if (uri.scheme.equals("http", ignoreCase = true) ||
-                                    uri.scheme.equals("https", ignoreCase = true)
-                                ) {
-                                    openedMedia.media.addOption(if (isHlsStream) ":network-caching=3000" else ":network-caching=1500")
-                                    openedMedia.media.addOption(if (isHlsStream) ":live-caching=5000" else ":live-caching=3000")
-                                }
-                                openedMedia.media.addOption(":freetype-rel-fontsize=${subtitleFontSize}")
-                                openedMedia.media.addOption(":freetype-color=${subtitleColor}")
-                                openedMedia.media.addOption(":freetype-background-opacity=${subtitleBackgroundOpacity}")
-                                player.media = openedMedia.media
-                                activeMediaDescriptor.set(openedMedia.descriptor)
-                            } catch (error: Throwable) {
-                                runCatching { openedMedia.descriptor?.close() }
-                                throw error
-                            } finally {
-                                openedMedia.media.release()
-                            }
-                            if (requestPlaybackFocus()) {
-                                player.play()
-                                opening = true
-                                playerError = null
-                            } else {
-                                playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
-                                opening = false
-                                playerError = "Audio sedang digunakan aplikasi lain. Coba putar kembali."
-                            }
+                            videoLayoutReady = true
                         }.onFailure { error ->
-                            Log.e("ProjectVideosPlayer", "Failed to initialize media", error)
+                            Log.e("ProjectVideosPlayer", "Failed to attach VLC video output", error)
                             playerState = reducePlayerPlaybackState(playerState, PlayerPlaybackEvent.FAILURE)
                             opening = false
-                            playerError = error.localizedMessage ?: "Tidak dapat membuka video. Lihat Logcat: ProjectVideosPlayer."
+                            playerError = error.localizedMessage ?: "Tidak dapat menyiapkan tampilan video."
                         }
                     }
                 },
