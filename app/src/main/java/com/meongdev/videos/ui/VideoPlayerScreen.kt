@@ -346,6 +346,9 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     var subtitleBackgroundOpacity by remember(uriText) {
         mutableStateOf(getIntMediaPreference(playbackPrefs, "subtitle_bg_opacity", uriText, 0).coerceIn(0, 255))
     }
+    LaunchedEffect(activity, uriText) {
+        activity?.requestedOrientation = playerOrientationPreference(context)
+    }
     LaunchedEffect(uriText) {
         migrateLegacyMediaPreferences(
             playbackPrefs,
