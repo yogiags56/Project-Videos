@@ -220,3 +220,16 @@ The project owner confirmed the first debug APK installs and runs normally on th
 - Corrected the coordinator so Compose effect cancellation handles ordinary state changes; the generation now changes only for explicit retry and native teardown paths.
 - Added a glossy yellow/orange stacked-screen Play launcher icon in Android vector resources and wired it into the application manifest.
 - CI is required to validate the icon resources and Kotlin change. Physical-device playback is still required; this source correction is not proof that the reported MP4 now plays.
+
+
+## 2026-12-03 — Current repository continuation audit
+
+- Current source head at audit start: `c273479163ce68086f35b90cefd74e242c0a54d0` (`fix: use lazy list items in video list layout`).
+- The current library UI has two bottom-navigation destinations only: Videos and Pengaturan. Watch History is opened from the top-app-bar history action and is not a bottom-navigation tab.
+- The old Favorites destination is no longer present in the current library screen. Watch History is backed by the existing playback-history preference store.
+- The selected-folder visibility preference is applied to the video library and watch-history results. Hidden-folder videos are therefore excluded from those views while the folder remains available in Settings so it can be re-enabled.
+- Grid/list layout is persisted. Folder browsing and video rows use the appropriate lazy-list item extension; the latest source correction aliases the LazyColumn `items` extension to avoid collision with LazyVerticalGrid's extension.
+- The player currently opens provider-backed `content://` media through an AssetFileDescriptor and retains that descriptor for the native playback lifetime. The player surface is wrapped in `safeDrawingPadding()` outside its header/video/controls column to respect system bars outside fullscreen.
+- Recent CI runs #353 (`8a8822c`) and #354 (`3878484`) completed successfully, including unit tests, debug APK assembly, and artifact upload. They do not validate the later HEAD `c273479`; its commit status had no checks at the time of this audit.
+- User-reported playback failure remains the highest-priority unresolved issue. A green compile is not evidence that a local MediaStore video plays on the user's device. Do not mark playback or status-bar behavior fixed without device confirmation.
+- Next gate: run unit tests and assemble a debug APK from the current HEAD, then perform a physical-device playback smoke test with a local MP4 selected from MediaStore. Capture the exact player error/native state if it still fails before changing LibVLC initialization again.
