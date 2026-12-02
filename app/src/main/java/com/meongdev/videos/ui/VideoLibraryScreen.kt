@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.VideoFile
@@ -240,7 +239,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2; selectedFolder = null },
-                    icon = { Icon(Icons.Rounded.History, contentDescription = null) },
+                    icon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null) },
                     label = { Text("Riwayat") }
                 )
             }
