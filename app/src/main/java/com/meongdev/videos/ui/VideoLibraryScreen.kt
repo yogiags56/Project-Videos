@@ -154,7 +154,8 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         if (granted) reload()
     }
 
-    val includedFolderPaths = remember(videos, selectedTab) {
+    var folderFilterRevision by remember { mutableIntStateOf(0) }
+    val includedFolderPaths = remember(videos, selectedTab, folderFilterRevision) {
         context.getSharedPreferences("videos_settings", android.content.Context.MODE_PRIVATE)
             .getStringSet("included_folders", null)?.toSet()
     }
@@ -190,7 +191,9 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         }.getOrDefault(emptyList())
     }
     val recentVideos = remember(videos, recentUris) {
-        recentUris.mapNotNull { uri -> videos.firstOrNull { it.uri.toString() == uri } }.distinctBy { it.uri.toString() }
+        recentUris.mapNotNull { uri -> videos.firstOrNull { it.uri.toString() == uri } }
+            .filter { includedFolderPaths == null || includedFolderPaths.contains(it.folderPath) }
+            .distinctBy { it.uri.toString() }
     }
 
     Scaffold(
@@ -307,7 +310,11 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                     CircularProgressIndicator()
                 }
                 selectedTab == 1 -> {
-                    SettingsScreen(folders = folders, onBackToVideos = { selectedTab = 0 })
+                    SettingsScreen(
+                        folders = folders,
+                        onBackToVideos = { selectedTab = 0 },
+                        onIncludedFoldersChanged = { folderFilterRevision++ }
+                    )
                 }
                 selectedTab == 2 -> {
                     if (recentVideos.isEmpty()) {
