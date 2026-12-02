@@ -146,9 +146,14 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         if (granted) reload()
     }
 
-    val visible = remember(videos, search, sort, selectedFolder) {
+    val includedFolderPaths = remember(videos, selectedTab) {
+        context.getSharedPreferences("videos_settings", android.content.Context.MODE_PRIVATE)
+            .getStringSet("included_folders", null)?.toSet()
+    }
+    val visible = remember(videos, search, sort, selectedFolder, includedFolderPaths) {
         val filtered = videos.filter {
-            (selectedFolder == null || it.folderPath == selectedFolder) &&
+            (includedFolderPaths == null || includedFolderPaths.contains(it.folderPath)) &&
+                (selectedFolder == null || it.folderPath == selectedFolder) &&
                 it.name.contains(search, ignoreCase = true)
         }
         when (sort) {
