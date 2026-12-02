@@ -270,8 +270,19 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     // Bind native player ownership to the media identity. If this composable is
     // reused for another URI, Compose disposes the old player and creates a fresh
     // LibVLC/MediaPlayer pair instead of reusing an already-released native object.
+    // Match the official VLC Android diagnostic baseline while investigating the
+    // device-only Opening stall. VideoLAN enables verbose LibVLC logging (-vv)
+    // and statistics in its own VLCOptions; keep frame dropping disabled as before.
     val libVlc = remember(context.applicationContext, uriText) {
-        LibVLC(context.applicationContext, arrayListOf("--no-drop-late-frames", "--no-skip-frames"))
+        LibVLC(
+            context.applicationContext,
+            arrayListOf(
+                "-vv",
+                "--stats",
+                "--no-drop-late-frames",
+                "--no-skip-frames"
+            )
+        )
     }
     val player = remember(libVlc, uriText) { MediaPlayer(libVlc) }
     val activeMediaDescriptor = remember(player) { java.util.concurrent.atomic.AtomicReference<AssetFileDescriptor?>(null) }
