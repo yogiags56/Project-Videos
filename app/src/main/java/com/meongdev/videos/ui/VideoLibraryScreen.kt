@@ -258,7 +258,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
-            if (selectedTab != 1) {
+            if (selectedTab == 0 || selectedTab == 3) {
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
