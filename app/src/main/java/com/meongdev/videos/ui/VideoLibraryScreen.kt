@@ -42,6 +42,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -86,6 +88,8 @@ import kotlinx.coroutines.withContext
 private enum class VideoSort(val title: String) {
     NEWEST("Terbaru"), NAME("Nama"), SIZE("Ukuran"), DURATION("Durasi")
 }
+private enum class LibraryMode { VIDEOS, FOLDERS }
+private enum class LibraryLayout { GRID, LIST }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,7 +104,10 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
     var denied by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var selectedFolder by remember { mutableStateOf<String?>(null) }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 Videos, 1 Settings, 2 History
+    val libraryPrefs = remember(context) { context.getSharedPreferences("videos_settings", android.content.Context.MODE_PRIVATE) }
+    var libraryMode by remember { mutableStateOf(if (libraryPrefs.getString("library_mode", "videos") == "folders") LibraryMode.FOLDERS else LibraryMode.VIDEOS) }
+    var libraryLayout by remember { mutableStateOf(if (libraryPrefs.getString("library_layout", "grid") == "list") LibraryLayout.LIST else LibraryLayout.GRID) }
     var detailsVideo by remember { mutableStateOf<VideoItem?>(null) }
     var renameVideo by remember { mutableStateOf<VideoItem?>(null) }
     var renameValue by remember { mutableStateOf("") }
@@ -187,17 +194,15 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                         Text(
                             when {
                                 selectedFolder != null -> selectedFolder!!.substringAfterLast('/')
-                                selectedTab == 1 -> "Folder"
-                                selectedTab == 2 -> "Pengaturan"
-                                selectedTab == 3 -> "Riwayat tonton"
+                                selectedTab == 1 -> "Pengaturan"
+                                selectedTab == 2 -> "Riwayat tonton"
                                 else -> "Videos"
                             }
                         )
                         Text(
                             when {
-                                selectedTab == 1 -> "${folders.size} folder"
-                                selectedTab == 2 -> "Preferensi aplikasi"
-                                selectedTab == 3 -> "${recentVideos.size} video dalam riwayat"
+                                selectedTab == 1 -> "Preferensi aplikasi"
+                                selectedTab == 2 -> "${recentVideos.size} video dalam riwayat"
                                 else -> "${visible.size} video"
                             },
                             style = MaterialTheme.typography.labelMedium,
@@ -214,7 +219,14 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 },
                 actions = {
                     if (selectedTab == 0) {
-                        Box {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                libraryLayout = if (libraryLayout == LibraryLayout.GRID) LibraryLayout.LIST else LibraryLayout.GRID
+                                libraryPrefs.edit().putString("library_layout", if (libraryLayout == LibraryLayout.GRID) "list" else "grid").apply()
+                            }) {
+                                Icon(if (libraryLayout == LibraryLayout.GRID) Icons.Rounded.ViewList else Icons.Rounded.GridView, contentDescription = "Ubah tata letak")
+                            }
+                            Box {
                             IconButton(onClick = { menuOpen = true }) {
                                 Icon(Icons.Rounded.Sort, contentDescription = "Urutkan")
                             }
@@ -226,9 +238,10 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                                     )
                                 }
                             }
+                            }
                         }
                     }
-                    IconButton(onClick = { selectedTab = 3; selectedFolder = null }) {
+                    IconButton(onClick = { selectedTab = 2; selectedFolder = null }) {
                         Icon(Icons.Rounded.History, contentDescription = "Riwayat tonton")
                     }
                 }
@@ -240,17 +253,11 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0; selectedFolder = null },
                     icon = { Icon(Icons.Rounded.VideoLibrary, contentDescription = null) },
-                    label = { Text("Video") }
+                    label = { Text("Videos") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1; selectedFolder = null },
-                    icon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
-                    label = { Text("Folder") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2; selectedFolder = null },
                     icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
                     label = { Text("Pengaturan") }
                 )
@@ -258,7 +265,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
         }
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
-            if (selectedTab == 0 || selectedTab == 3) {
+            if (selectedTab == 0 || selectedTab == 2) {
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
@@ -279,7 +286,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                 selectedTab == 2 -> {
                     SettingsScreen(folders = folders, onBackToVideos = { selectedTab = 0 })
                 }
-                selectedTab == 3 -> {
+                selectedTab == 2 -> {
                     if (recentVideos.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -321,7 +328,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                         }
                     }
                 }
-                selectedTab == 1 -> {
+                selectedTab == 0 && libraryMode == LibraryMode.FOLDERS -> {
                     if (folders.isEmpty()) {
                         EmptyState(false) {}
                     } else {
@@ -332,7 +339,7 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                             items(folders.size) { index ->
                                 val (path, count) = folders[index]
                                 Card(
-                                    onClick = { selectedFolder = path; selectedTab = 0 },
+                                    onClick = { selectedFolder = path; libraryMode = LibraryMode.VIDEOS; libraryPrefs.edit().putString("library_mode", "videos").apply() },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(20.dp),
                                     colors = CardDefaults.cardColors(
@@ -361,25 +368,44 @@ fun VideoLibraryScreen(onPlayVideo: (VideoItem) -> Unit) {
                         }
                     }
                 }
-                visible.isEmpty() -> EmptyState(videos.isNotEmpty()) {
+                selectedTab == 0 && visible.isEmpty() -> EmptyState(videos.isNotEmpty()) {
                     selectedFolder = null
                     search = ""
                 }
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 156.dp),
-                    contentPadding = PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(visible, key = { it.id }) { video ->
-                        VideoCard(
-                            video = video,
-                            onPlay = { onPlayVideo(video) },
-                            onDetails = { detailsVideo = video },
-                            onShare = { shareVideo(context, video) },
-                            onRename = { renameValue = video.name; renameVideo = video },
-                            onDelete = { deleteVideo = video }
-                        )
+                else -> {
+                    if (selectedTab == 0) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AssistChip(onClick = { libraryMode = LibraryMode.VIDEOS; selectedFolder = null; libraryPrefs.edit().putString("library_mode", "videos").apply() }, label = { Text("Video") }, leadingIcon = { Icon(Icons.Rounded.VideoLibrary, contentDescription = null) })
+                            AssistChip(onClick = { libraryMode = LibraryMode.FOLDERS; selectedFolder = null; libraryPrefs.edit().putString("library_mode", "folders").apply() }, label = { Text("Folder") }, leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) })
+                        }
+                    }
+                    if (selectedTab == 0 && libraryMode == LibraryMode.FOLDERS) {
+                        androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(folders, key = { it.first }) { (path, count) ->
+                                Card(onClick = { selectedFolder = path; libraryMode = LibraryMode.VIDEOS; libraryPrefs.edit().putString("library_mode", "videos").apply() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(path.substringAfterLast('/').ifBlank { "Penyimpanan" }, style = MaterialTheme.typography.titleMedium)
+                                            Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Text("$count video", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+                        }
+                    } else if (libraryLayout == LibraryLayout.GRID) {
+                        LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 156.dp), contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(if (selectedTab == 2) recentVideos else visible, key = { it.id }) { video ->
+                                VideoCard(video = video, onPlay = { onPlayVideo(video) }, onDetails = { detailsVideo = video }, onShare = { shareVideo(context, video) }, onRename = { renameValue = video.name; renameVideo = video }, onDelete = { deleteVideo = video })
+                            }
+                        }
+                    } else {
+                        androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(if (selectedTab == 2) recentVideos else visible, key = { it.id }) { video ->
+                                VideoListRow(video = video, onPlay = { onPlayVideo(video) }, onDetails = { detailsVideo = video }, onShare = { shareVideo(context, video) }, onRename = { renameValue = video.name; renameVideo = video }, onDelete = { deleteVideo = video })
+                            }
+                        }
                     }
                 }
             }
