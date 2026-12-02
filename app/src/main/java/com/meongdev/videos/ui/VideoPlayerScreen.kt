@@ -28,6 +28,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,6 +91,18 @@ import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
+
+private fun describeLibVlcPlayerState(state: Int): String = when (state) {
+    0 -> "NothingSpecial"
+    1 -> "Opening"
+    2 -> "Buffering"
+    3 -> "Playing"
+    4 -> "Paused"
+    5 -> "Stopped"
+    6 -> "Ended"
+    7 -> "Error"
+    else -> "Unknown"
+}
 
 private fun MediaPlayer.safeResumePosition(): Long = runCatching {
     normalizeResumePosition(isSeekable, time)
@@ -824,8 +837,16 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
                 openingChecks++
                 if (openingChecks >= 40 && playerError == null) {
                     opening = false
-                    Log.e("ProjectVideosPlayer", "Playback startup timed out")
-                    playerError = "Video gagal dimulai. File mungkin tidak dapat dibaca atau codec/container tidak didukung. Detail: Logcat dengan tag ProjectVideosPlayer."
+                    val nativeState = runCatching { player.getPlayerState() }.getOrDefault(-1)
+                    val nativeLength = runCatching { player.length }.getOrDefault(-1L)
+                    val nativeTime = runCatching { player.time }.getOrDefault(-1L)
+                    val nativeSeekable = runCatching { player.isSeekable }.getOrDefault(false)
+                    val nativeStateLabel = describeLibVlcPlayerState(nativeState)
+                    Log.e(
+                        "ProjectVideosPlayer",
+                        "Playback startup timed out: state=$nativeStateLabel($nativeState), isPlaying=${player.isPlaying}, lengthMs=$nativeLength, timeMs=$nativeTime, seekable=$nativeSeekable"
+                    )
+                    playerError = "Video gagal dimulai. Status LibVLC: $nativeStateLabel ($nativeState). Durasi: ${nativeLength} ms; posisi: ${nativeTime} ms; seekable: $nativeSeekable. Kirim detail ini untuk pemeriksaan."
                 }
             }
             val length = player.length.coerceAtLeast(0L)
@@ -1037,7 +1058,7 @@ fun VideoPlayerScreen(uriText: String, title: String, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color.Black),
+        modifier = Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         if (!fullscreen) Row(
