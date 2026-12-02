@@ -274,3 +274,10 @@ User-reported symptoms: local videos show an indefinite loading state, a black v
 This follows the LibVLC Android Media API, which exposes constructors for both `Uri` and `AssetFileDescriptor`, and the native libVLC FD API's documented descriptor lifetime requirements. References: [LibVLC Media API](https://javadoc.io/static/org.videolan.android/libvlc-all/4.0.0-eap29/org/videolan/libvlc/Media.html) and [VideoLAN native media FD API](https://github.com/videolan/vlc/blob/master/include/vlc/libvlc_media.h).
 
 Code commit: `314d3384`. CI is required to confirm compilation. No successful on-device playback has yet been observed; verify with representative MP4 (H.264/AAC), MKV, and a codec-heavy sample on the target Android device. If playback still fails, capture the exact LibVLC logcat output and media codec/container metadata rather than broadening format claims.
+
+
+## Playback diagnostics hardening — December 2, 2026
+
+Added Logcat diagnostics under tag `ProjectVideosPlayer` for LibVLC Opening, Playing, EncounteredError, initialization exceptions, and startup timeout. The timeout message now distinguishes a failed startup from a generic endless loading state and points testers to the diagnostic tag. Logs intentionally avoid printing full media URIs, which may contain private paths or signed streaming credentials.
+
+Commit: `5557de65`. CI run: `46903866261` (check current run status before treating this commit as validated). This instrumentation improves failure visibility; it does not itself resolve codec incompatibility or establish successful playback. Next device test should capture the first LibVLC error around the attempted MP4 playback and confirm whether the player receives Opening, Playing, or EncounteredError.
